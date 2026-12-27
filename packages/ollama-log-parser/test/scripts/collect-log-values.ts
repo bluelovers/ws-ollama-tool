@@ -4,7 +4,7 @@ import { join } from 'path';
 import { globStream, Options } from 'fast-glob';
 import { __ROOT_WS_TEST } from '../../../../__root_ws';
 import { __TEST_CACHE } from '../__root';
-import { EnumOllamaLogKind } from '../../lib/log-row';
+import { EnumOllamaLogKind, IOllamaLogRow } from '../../lib/log-row';
 import { ollamaLogLoader } from '../../lib/loader';
 
 /** 收集來源目錄 (Source Dir)：workspace 測試目錄下的 temp，*.log 所在處 */
@@ -77,16 +77,6 @@ function unionSorted(...collections: Array<Iterable<string> | undefined>): strin
 
 async function main(): Promise<void>
 {
-	/** 以 globAsyncGenerator 收集來源目錄下的所有 *.log */
-	const logFiles: string[] = [];
-	for await (const file of globAsyncGenerator(['*.log'], {
-		cwd: __LOG_DIR,
-		absolute: true,
-	}))
-	{
-		logFiles.push(file);
-	}
-
 	/** 各 kind 獨立的暫存集合：收集時依格式分類填入，不互相混雜 */
 	const levels = new Set<string>();
 	const attrKeys = new Set<string>();
@@ -94,20 +84,36 @@ async function main(): Promise<void>
 	const paths = new Set<string>();
 	const prefixes = new Set<string>();
 
-	/**
-	 * 依 kind 分類收集：
-	 * 未支援列 (supported: false) 不具備可收集欄位，直接略過
-	 */
-	for (const file of logFiles)
-	{
-		const rows = ollamaLogLoader.loadSync(file);
+	/** 未知格式別 (Unknown Kind) 暫存：收集期間留存，結束後統一回報 */
+	const unknownKinds = new Set<EnumOllamaLogKind>();
 
-		for (const row of rows)
+	/** 已處理的 log 檔數 (File Count)：串流過程中累計 */
+	let fileCount = 0;
+
+	/**
+	 * 串流管線 (Streaming Pipeline)：glob 逐檔產出、loadStream 逐列產出，
+	 * 邊讀取邊依 kind 分類收集，不將整批列物化後才遍歷
+	 */
+	for await (const file of globAsyncGenerator(['*.log'], {
+		cwd: __LOG_DIR,
+		absolute: true,
+	}))
+	{
+		fileCount++;
+
+		for await (const row of ollamaLogLoader.loadStream(file) as any as AsyncGenerator<IOllamaLogRow>)
 		{
+			/** 未支援列 (supported: false) 不具備可收集欄位，直接略過 */
 			if (!row.supported)
 			{
 				continue;
 			}
+
+			/**
+			 * 收集前先留存實際 kind：default 分支中 TypeScript 依窮盡性 (Exhaustiveness)
+			 * 將 row 收窄為 never，屆時無法再取出執行期的真實值
+			 */
+			const kind = String(row.kind);
 
 			switch (row.kind)
 			{
@@ -131,8 +137,26 @@ async function main(): Promise<void>
 					prefixes.add(row.prefix);
 					break;
 				}
+				default:
+				{
+					/**
+					 * 未來新增格式別 (Kind) 而本腳本未同步更新時先留存，
+					 * 待收集結束後統一以單次警告回報，避免逐列輸出造成大量雜訊
+					 */
+					unknownKinds.add(kind as EnumOllamaLogKind);
+					break;
+				}
 			}
 		}
+	}
+
+	/**
+	 * 未知格式別統一回報：收集完成後僅輸出單次警告 (Warning)，
+	 * 提醒補上對應收集分支，避免逐列警告造成大量雜訊
+	 */
+	if (unknownKinds.size)
+	{
+		console.warn(`[collect-log-values] unknown kind(s): ${[...unknownKinds].sort().join(', ')} — add collection cases for them`);
 	}
 
 	/**
@@ -161,7 +185,7 @@ async function main(): Promise<void>
 	mkdirSync(__TEST_CACHE, { recursive: true });
 	writeFileSync(__CACHE_FILE, `${JSON.stringify(cache, null, '\t')}\n`, 'utf8');
 
-	console.log(`log files: ${logFiles.length}`);
+	console.log(`log files: ${fileCount}`);
 	console.log(`cache written: ${__CACHE_FILE}`);
 	console.log(`slog: ${cache.slog.levels.length} levels, ${cache.slog.attrKeys.length} attrKeys`);
 	console.log(`gin: ${cache.gin.methods.length} methods, ${cache.gin.paths.length} paths`);
