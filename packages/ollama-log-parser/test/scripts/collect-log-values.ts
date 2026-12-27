@@ -90,7 +90,7 @@ function unionSorted(...collections: Array<Iterable<string> | undefined>): strin
  * @param kind - 格式別或 unsupported
  * @param row - 分析後的日誌列（內含原始列 raw）
  */
-function pushSample(samples: Record<string, IOllamaLogRow[]>, kind: string, row: IOllamaLogRow): void
+function pushSample(samples: Record<string, IOllamaLogRow[]>, kind: EnumOllamaLogKind, row: IOllamaLogRow): void
 {
 	const bucket = samples[kind] ??= [];
 
@@ -113,7 +113,7 @@ async function main(): Promise<void>
 	const unknownKinds = new Set<EnumOllamaLogKind>();
 
 	/** 各 kind 樣本倉 (Sample Buckets)：每種僅留前 50 行，原始列與分析結果並存，含 unsupported */
-	const samples: Record<string, IOllamaLogRow[]> = {};
+	const samples: Record<EnumOllamaLogKind, IOllamaLogRow[]> = {} as any;
 
 	/** 已處理的 log 檔數 (File Count)：串流過程中累計 */
 	let fileCount = 0;
@@ -134,18 +134,12 @@ async function main(): Promise<void>
 			/** 未支援列 (supported: false) 不具備可收集欄位，僅收錄樣本後略過 */
 			if (!row.supported)
 			{
-				pushSample(samples, 'unsupported', row);
+				pushSample(samples, EnumOllamaLogKind.UNSUPPORTED, row);
 				continue;
 			}
 
-			/**
-			 * 收集前先留存實際 kind：default 分支中 TypeScript 依窮盡性 (Exhaustiveness)
-			 * 將 row 收窄為 never，屆時無法再取出執行期的真實值
-			 */
-			const kind = String(row.kind);
-
 			/** 樣本收錄與欄位收集同輪進行，原始列與分析結果一併留存 */
-			pushSample(samples, kind, row);
+			pushSample(samples, row.kind, row);
 
 			switch (row.kind)
 			{
@@ -175,7 +169,7 @@ async function main(): Promise<void>
 					 * 未來新增格式別 (Kind) 而本腳本未同步更新時先留存，
 					 * 待收集結束後統一以單次警告回報，避免逐列輸出造成大量雜訊
 					 */
-					unknownKinds.add(kind as EnumOllamaLogKind);
+					unknownKinds.add((row as any).kind as EnumOllamaLogKind);
 					break;
 				}
 			}

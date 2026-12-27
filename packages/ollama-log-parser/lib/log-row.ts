@@ -6,29 +6,38 @@
  */
 
 /** 日誌格式 (Log Kind)：已支援分析的行所屬格式 */
-export enum EnumOllamaLogKind {
+export enum EnumOllamaLogKind
+{
 	/** Ollama slog 結構化日誌：time= / level= / source= / msg= 與 key=value 屬性 */
 	SLOG = 'slog',
 	/** GIN 存取日誌 (Access Log)：[GIN] 日期 時間 | 狀態碼 | 延遲 | 用戶端 | 方法 路徑 */
 	GIN = 'gin',
 	/** llama.cpp 伺服器輸出：元件前綴 (Prefix) + 冒號 + 訊息 */
 	LLAMA = 'llama',
+
+	/** 未支援分析的日誌列 */
+	UNSUPPORTED = 'unsupported',
 }
 
 /** 所有日誌列的共用欄位 */
-export interface IOllamaLogRowBase {
+export interface IOllamaLogRowBase
+{
+	/** 格式別 (Kind) */
+	kind: EnumOllamaLogKind;
 	/** 原始行文字 */
 	raw: string;
 }
 
 /** 已支援分析的日誌列共用欄位 */
-export interface IOllamaLogSupportedRow extends IOllamaLogRowBase {
+export interface IOllamaLogSupportedRow extends IOllamaLogRowBase
+{
 	/** 該列屬於已支援分析的內容 */
 	supported: true;
 }
 
 /** Ollama slog 結構化日誌列 */
-export interface IOllamaLogSlogRow extends IOllamaLogSupportedRow {
+export interface IOllamaLogSlogRow extends IOllamaLogSupportedRow
+{
 	/** 格式別 (Kind) */
 	kind: EnumOllamaLogKind.SLOG;
 	/** 時間戳 (Timestamp)，RFC3339 格式 */
@@ -44,7 +53,8 @@ export interface IOllamaLogSlogRow extends IOllamaLogSupportedRow {
 }
 
 /** GIN 存取日誌列 */
-export interface IOllamaLogGinRow extends IOllamaLogSupportedRow {
+export interface IOllamaLogGinRow extends IOllamaLogSupportedRow
+{
 	/** 格式別 (Kind) */
 	kind: EnumOllamaLogKind.GIN;
 	/** 請求日期 (Date)，如 2026/12/23 */
@@ -64,7 +74,8 @@ export interface IOllamaLogGinRow extends IOllamaLogSupportedRow {
 }
 
 /** llama.cpp 伺服器輸出列 */
-export interface IOllamaLogLlamaRow extends IOllamaLogSupportedRow {
+export interface IOllamaLogLlamaRow extends IOllamaLogSupportedRow
+{
 	/** 格式別 (Kind) */
 	kind: EnumOllamaLogKind.LLAMA;
 	/** 元件前綴 (Prefix)，內部空白已正規化為單空格，如 slot print_timing */
@@ -74,10 +85,16 @@ export interface IOllamaLogLlamaRow extends IOllamaLogSupportedRow {
 }
 
 /** 尚未支援分析的日誌列：僅保留原始行，待後續補上解析規則 */
-export interface IOllamaLogUnsupportedRow extends IOllamaLogRowBase {
+export interface IOllamaLogUnsupportedRow extends IOllamaLogRowBase
+{
+	/** 格式別 (Kind) */
+	kind: EnumOllamaLogKind.UNSUPPORTED;
 	/** 該列尚未支援分析 */
 	supported: false;
 }
+
+/** 已支援分析的日誌列型別 */
+export type IOllamaLogRowKindSupported = Exclude<EnumOllamaLogKind, EnumOllamaLogKind.UNSUPPORTED>;
 
 /** parseLine 回傳的日誌列：以 supported 分流已支援 */
 export type IOllamaLogRowSupported =

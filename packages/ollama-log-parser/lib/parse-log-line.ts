@@ -171,5 +171,9 @@ export function parseOllamaLogLine(input: string): IOllamaLogRow
 		return llamaRow;
 	}
 
-	return { supported: false, raw: input };
+	return {
+		supported: false,
+		kind: EnumOllamaLogKind.UNSUPPORTED,
+		raw: input,
+	};
 }
