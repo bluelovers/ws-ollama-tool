@@ -58,8 +58,8 @@ interface ILogValueCache {
  * 取聯集並排序 (Union & Sort)：新值僅追加，既有值永不移除，
  * 使快取內容具決定性 (Deterministic) 且跨執行保留
  *
- * @param collections - 既有快取值與本次收集值 / existing cache values and newly collected values
- * @returns 排序後的聯集陣列 / sorted union values
+ * @param collections - 既有快取值與本次收集值
+ * @returns 排序後的聯集陣列
  */
 function unionSorted(...collections: Array<Iterable<string> | undefined>): string[]
 {
@@ -83,19 +83,20 @@ function unionSorted(...collections: Array<Iterable<string> | undefined>): strin
 
 /**
  * 收錄樣本列：每種僅保留前 {@link __SAMPLE_LIMIT} 行，
- * 未見過的 kind 惰性建倉 (Lazy-init)，未來新增格式別亦會納入樣本
+ * 同時留存原始列與分析後結果 (Parsed Row)，未見過的 kind 惰性建倉 (Lazy-init)，
+ * 未來新增格式別亦會納入樣本
  *
- * @param samples - 各 kind 樣本倉 / per-kind sample buckets
- * @param kind - 格式別或 unsupported / kind name or unsupported
- * @param raw - 原始列文字 / raw line text
+ * @param samples - 各 kind 樣本倉
+ * @param kind - 格式別或 unsupported
+ * @param row - 分析後的日誌列（內含原始列 raw）
  */
-function pushSample(samples: Record<string, string[]>, kind: string, raw: string): void
+function pushSample(samples: Record<string, IOllamaLogRow[]>, kind: string, row: IOllamaLogRow): void
 {
 	const bucket = samples[kind] ??= [];
 
 	if (bucket.length < __SAMPLE_LIMIT)
 	{
-		bucket.push(raw);
+		bucket.push(row);
 	}
 }
 
@@ -111,8 +112,8 @@ async function main(): Promise<void>
 	/** 未知格式別 (Unknown Kind) 暫存：收集期間留存，結束後統一回報 */
 	const unknownKinds = new Set<EnumOllamaLogKind>();
 
-	/** 各 kind 樣本倉 (Sample Buckets)：每種僅留前 50 行原始列，含 unsupported */
-	const samples: Record<string, string[]> = {};
+	/** 各 kind 樣本倉 (Sample Buckets)：每種僅留前 50 行，原始列與分析結果並存，含 unsupported */
+	const samples: Record<string, IOllamaLogRow[]> = {};
 
 	/** 已處理的 log 檔數 (File Count)：串流過程中累計 */
 	let fileCount = 0;
@@ -133,7 +134,7 @@ async function main(): Promise<void>
 			/** 未支援列 (supported: false) 不具備可收集欄位，僅收錄樣本後略過 */
 			if (!row.supported)
 			{
-				pushSample(samples, 'unsupported', row.raw);
+				pushSample(samples, 'unsupported', row);
 				continue;
 			}
 
@@ -143,8 +144,8 @@ async function main(): Promise<void>
 			 */
 			const kind = String(row.kind);
 
-			/** 樣本收錄以原始列為單位，與欄位收集同輪進行 */
-			pushSample(samples, kind, row.raw);
+			/** 樣本收錄與欄位收集同輪進行，原始列與分析結果一併留存 */
+			pushSample(samples, kind, row);
 
 			switch (row.kind)
 			{
@@ -217,13 +218,14 @@ async function main(): Promise<void>
 	writeFileSync(__CACHE_FILE, `${JSON.stringify(cache, null, '\t')}\n`, 'utf8');
 
 	/**
-	 * 各 kind 樣本各別寫入 temp 子資料夾：每 kind 一個檔案，
-	 * 內容為該 kind 收集過程中前 50 行原始列（含未出現的 kind 則不產出檔案）
+	 * 各 kind 樣本各別寫入 temp 子資料夾：每 kind 一組 .log（原始列）與 .json（分析後結果），
+	 * 內容為該 kind 收集過程中前 50 行（未出現的 kind 則不產出檔案）
 	 */
 	mkdirSync(__SAMPLE_DIR, { recursive: true });
 	for (const [kind, rows] of Object.entries(samples))
 	{
-		writeFileSync(join(__SAMPLE_DIR, `${kind}.log`), `${rows.join('\n')}\n`, 'utf8');
+		writeFileSync(join(__SAMPLE_DIR, `${kind}.log`), `${rows.map(row => row.raw).join('\n')}\n`, 'utf8');
+		writeFileSync(join(__SAMPLE_DIR, `${kind}.json`), `${JSON.stringify(rows, null, '\t')}\n`, 'utf8');
 	}
 
 	console.log(`log files: ${fileCount}`);

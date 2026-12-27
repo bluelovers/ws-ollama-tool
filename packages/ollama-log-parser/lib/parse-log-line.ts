@@ -30,8 +30,8 @@ const SLOG_UNESCAPE_MAP: Record<string, string> = {
 /**
  * 剝除 slog 值的引號並還原跳脫 (Unescape)；裸值原樣回傳
  *
- * @param value - 引號包裹或裸寫的屬性值 / quoted or bare attribute value
- * @returns 還原後的值 / unescaped value
+ * @param value - 引號包裹或裸寫的屬性值
+ * @returns 還原後的值
  */
 function unquoteSlogValue(value: string): string
 {
@@ -50,8 +50,8 @@ function unquoteSlogValue(value: string): string
 /**
  * 解析 Ollama slog 結構化日誌行 (Structured Log Line)
  *
- * @param input - 單行日誌文字 / single log line
- * @returns slog 列；開頭不符時回傳 undefined / slog row or undefined
+ * @param input - 單行日誌文字
+ * @returns slog 列；開頭不符時回傳 undefined
  */
 function parseSlogRow(input: string): IOllamaLogSlogRow | undefined
 {
@@ -71,7 +71,7 @@ function parseSlogRow(input: string): IOllamaLogSlogRow | undefined
 	for (const match of input.slice(head[0].length).matchAll(SLOG_ATTR_PATTERN))
 	{
 		const groups = match.groups!;
-		attrs[groups.key] = unquoteSlogValue(groups.value);
+		attrs[groups['key']] = unquoteSlogValue(groups['value']);
 	}
 
 	return {
@@ -89,8 +89,8 @@ function parseSlogRow(input: string): IOllamaLogSlogRow | undefined
 /**
  * 解析 GIN 存取日誌行 (Access Log Line)
  *
- * @param input - 單行日誌文字 / single log line
- * @returns GIN 列；開頭不符時回傳 undefined / GIN row or undefined
+ * @param input - 單行日誌文字
+ * @returns GIN 列；開頭不符時回傳 undefined
  */
 function parseGinRow(input: string): IOllamaLogGinRow | undefined
 {
@@ -119,8 +119,8 @@ function parseGinRow(input: string): IOllamaLogGinRow | undefined
 /**
  * 解析 llama.cpp 伺服器輸出行 (Server Output Line)
  *
- * @param input - 單行日誌文字 / single log line
- * @returns llama 列；不符前綴格式時回傳 undefined / llama row or undefined
+ * @param input - 單行日誌文字
+ * @returns llama 列；不符前綴格式時回傳 undefined
  */
 function parseLlamaRow(input: string): IOllamaLogLlamaRow | undefined
 {
@@ -148,8 +148,8 @@ function parseLlamaRow(input: string): IOllamaLogLlamaRow | undefined
  * 依序嘗試三種已支援格式（slog → GIN → llama.cpp），皆不符者保留原始行並標記尚未支援，
  * 使未解析內容可被辨識且不遺失原文
  *
- * @param input - 單行日誌文字 / single log line
- * @returns 已支援的結構化列，或尚未支援的原始列 / parsed or unsupported row
+ * @param input - 單行日誌文字
+ * @returns 已支援的結構化列，或尚未支援的原始列
  */
 export function parseOllamaLogLine(input: string): IOllamaLogRow
 {
