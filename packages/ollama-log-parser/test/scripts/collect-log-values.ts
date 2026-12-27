@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'path';
 import { globStream, Options } from 'fast-glob';
 import { __ROOT_WS_TEST } from '../../../../__root_ws';
-import { __TEST_CACHE } from '../__root';
+import { __TEST_CACHE, __TEST_TEMP } from '../__root';
 import { EnumOllamaLogKind, IOllamaLogRow } from '../../lib/log-row';
 import { ollamaLogLoader } from '../../lib/loader';
 
@@ -12,6 +12,12 @@ const __LOG_DIR = join(__ROOT_WS_TEST, 'temp');
 
 /** 快取檔路徑 (Cache File)：持久性增量快取，僅聯集追加、不刪除既有值 */
 const __CACHE_FILE = join(__TEST_CACHE, 'ollama-log-values.json');
+
+/** 樣本輸出目錄 (Sample Dir)：temp 下的子資料夾，各 kind 各別儲存 */
+const __SAMPLE_DIR = join(__TEST_TEMP, 'log-rows');
+
+/** 每種 kind 保留的樣本行數上限 (Sample Limit) */
+const __SAMPLE_LIMIT = 50;
 
 function globAsyncGenerator(pattern: readonly string[], options: Options): AsyncGenerator<string>
 {
@@ -75,6 +81,24 @@ function unionSorted(...collections: Array<Iterable<string> | undefined>): strin
 	return [...merged].sort();
 }
 
+/**
+ * 收錄樣本列：每種僅保留前 {@link __SAMPLE_LIMIT} 行，
+ * 未見過的 kind 惰性建倉 (Lazy-init)，未來新增格式別亦會納入樣本
+ *
+ * @param samples - 各 kind 樣本倉 / per-kind sample buckets
+ * @param kind - 格式別或 unsupported / kind name or unsupported
+ * @param raw - 原始列文字 / raw line text
+ */
+function pushSample(samples: Record<string, string[]>, kind: string, raw: string): void
+{
+	const bucket = samples[kind] ??= [];
+
+	if (bucket.length < __SAMPLE_LIMIT)
+	{
+		bucket.push(raw);
+	}
+}
+
 async function main(): Promise<void>
 {
 	/** 各 kind 獨立的暫存集合：收集時依格式分類填入，不互相混雜 */
@@ -86,6 +110,9 @@ async function main(): Promise<void>
 
 	/** 未知格式別 (Unknown Kind) 暫存：收集期間留存，結束後統一回報 */
 	const unknownKinds = new Set<EnumOllamaLogKind>();
+
+	/** 各 kind 樣本倉 (Sample Buckets)：每種僅留前 50 行原始列，含 unsupported */
+	const samples: Record<string, string[]> = {};
 
 	/** 已處理的 log 檔數 (File Count)：串流過程中累計 */
 	let fileCount = 0;
@@ -103,9 +130,10 @@ async function main(): Promise<void>
 
 		for await (const row of ollamaLogLoader.loadStream(file) as any as AsyncGenerator<IOllamaLogRow>)
 		{
-			/** 未支援列 (supported: false) 不具備可收集欄位，直接略過 */
+			/** 未支援列 (supported: false) 不具備可收集欄位，僅收錄樣本後略過 */
 			if (!row.supported)
 			{
+				pushSample(samples, 'unsupported', row.raw);
 				continue;
 			}
 
@@ -114,6 +142,9 @@ async function main(): Promise<void>
 			 * 將 row 收窄為 never，屆時無法再取出執行期的真實值
 			 */
 			const kind = String(row.kind);
+
+			/** 樣本收錄以原始列為單位，與欄位收集同輪進行 */
+			pushSample(samples, kind, row.raw);
 
 			switch (row.kind)
 			{
@@ -185,8 +216,19 @@ async function main(): Promise<void>
 	mkdirSync(__TEST_CACHE, { recursive: true });
 	writeFileSync(__CACHE_FILE, `${JSON.stringify(cache, null, '\t')}\n`, 'utf8');
 
+	/**
+	 * 各 kind 樣本各別寫入 temp 子資料夾：每 kind 一個檔案，
+	 * 內容為該 kind 收集過程中前 50 行原始列（含未出現的 kind 則不產出檔案）
+	 */
+	mkdirSync(__SAMPLE_DIR, { recursive: true });
+	for (const [kind, rows] of Object.entries(samples))
+	{
+		writeFileSync(join(__SAMPLE_DIR, `${kind}.log`), `${rows.join('\n')}\n`, 'utf8');
+	}
+
 	console.log(`log files: ${fileCount}`);
 	console.log(`cache written: ${__CACHE_FILE}`);
+	console.log(`samples written: ${__SAMPLE_DIR} (${Object.entries(samples).map(([kind, rows]) => `${kind}=${rows.length}`).join(', ')})`);
 	console.log(`slog: ${cache.slog.levels.length} levels, ${cache.slog.attrKeys.length} attrKeys`);
 	console.log(`gin: ${cache.gin.methods.length} methods, ${cache.gin.paths.length} paths`);
 	console.log(`llama: ${cache.llama.prefixes.length} prefixes`);
