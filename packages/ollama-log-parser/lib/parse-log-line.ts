@@ -1,7 +1,11 @@
 import {
 	EnumOllamaLogKind,
+	EnumOllamaLogLlamaPayloadKind,
 	IOllamaLogGinRow,
+	IOllamaLogLlamaComponent,
+	IOllamaLogLlamaPayload,
 	IOllamaLogLlamaRow,
+	IOllamaLogLlamaSlot,
 	IOllamaLogRow,
 	IOllamaLogSlogRow,
 } from './log-row';
@@ -17,6 +21,18 @@ const GIN_PATTERN = /^\[GIN\]\s+(?<date>\S+)\s+-\s+(?<time>\S+)\s+\|\s+(?<status
 
 /** llama.cpp 輸出行：小寫開頭的元件前綴 (Prefix) + 冒號 + 訊息 */
 const LLAMA_PATTERN = /^(?<prefix>[a-z][a-z0-9_]*(?:[ \t]+[a-z_][\w()]*)*)\s*:\s?(?<message>.*)$/;
+
+/** slot 列訊息表頭 (Header)：id N | task M | 訊息本文 */
+const LLAMA_SLOT_HEADER_PATTERN = /^\s*id\s+(?<slotId>\d+)\s+\|\s*task\s+(?<taskId>-?\d+)\s+\|/;
+
+/** print_timing 的 prompt processing 進度訊息 (Prompt Processing) */
+const LLAMA_PROMPT_PROCESSING_PATTERN = /^prompt processing, n_tokens =\s*(?<nTokens>\d+), progress = (?<progress>\d+(?:\.\d+)?), t =\s*(?<seconds>\d+(?:\.\d+)?) s \/ (?<tokensPerSecond>\d+(?:\.\d+)?) tokens per second$/;
+
+/** operator() 的快取命中訊息 (Cached Tokens) */
+const LLAMA_CACHED_TOKENS_PATTERN = /^cached n_tokens = (?<cachedTokens>\d+), memory_seq_rm \[(?<from>\d+), (?<to>end|\d+)\)$/;
+
+/** graph reallocation 重配置訊息 (Graph Realloc) */
+const LLAMA_GRAPH_REALLOC_PATTERN = /^graph reallocation: nodes = (?<nodes>\d+) \(changed = (?<changed>\d+)\), splits = (?<splits>\d+), n_same = (?<nSame>\d+), n_diff = (?<nDiff>\d+)$/;
 
 /** slog 引號值的跳脫對照 (Escape Map)：還原 Go slog 輸出的轉義序列 */
 const SLOG_UNESCAPE_MAP: Record<string, string> = {
@@ -117,6 +133,61 @@ function parseGinRow(input: string): IOllamaLogGinRow | undefined
 }
 
 /**
+ * 解析已知訊息型別的結構化負載 (Payload)
+ *
+ * 依訊息本文比對三種已知格式，皆不符者回傳 undefined，
+ * 使未辨識的訊息仍完整保留於 message 原文
+ *
+ * @param body - 剝除 slot 表頭後的訊息本文
+ * @returns 結構化負載；未辨識時 undefined
+ */
+function parseLlamaPayload(body: string): IOllamaLogLlamaPayload | undefined
+{
+	const promptProcessing = LLAMA_PROMPT_PROCESSING_PATTERN.exec(body)?.groups;
+	if (promptProcessing)
+	{
+		return {
+			kind: EnumOllamaLogLlamaPayloadKind.PROMPT_PROCESSING,
+			nTokens: Number(promptProcessing['nTokens']),
+			progress: Number(promptProcessing['progress']),
+			seconds: Number(promptProcessing['seconds']),
+			tokensPerSecond: Number(promptProcessing['tokensPerSecond']),
+		};
+	}
+
+	const cachedTokens = LLAMA_CACHED_TOKENS_PATTERN.exec(body)?.groups;
+	if (cachedTokens)
+	{
+		const to = cachedTokens['to'];
+
+		return {
+			kind: EnumOllamaLogLlamaPayloadKind.CACHED_TOKENS,
+			cachedTokens: Number(cachedTokens['cachedTokens']),
+			memorySeqRm: {
+				from: Number(cachedTokens['from']),
+				/** llama.cpp 以 end 表示至序列尾，其餘為數值位置 */
+				to: to === 'end' ? to : Number(to),
+			},
+		};
+	}
+
+	const graphRealloc = LLAMA_GRAPH_REALLOC_PATTERN.exec(body)?.groups;
+	if (graphRealloc)
+	{
+		return {
+			kind: EnumOllamaLogLlamaPayloadKind.GRAPH_REALLOC,
+			nodes: Number(graphRealloc['nodes']),
+			changed: Number(graphRealloc['changed']),
+			splits: Number(graphRealloc['splits']),
+			nSame: Number(graphRealloc['nSame']),
+			nDiff: Number(graphRealloc['nDiff']),
+		};
+	}
+
+	return undefined;
+}
+
+/**
  * 解析 llama.cpp 伺服器輸出行 (Server Output Line)
  *
  * @param input - 單行日誌文字
@@ -130,14 +201,36 @@ function parseLlamaRow(input: string): IOllamaLogLlamaRow | undefined
 		return undefined;
 	}
 
-	const { prefix, message } = matched.groups;
+	const { prefix: rawPrefix, message } = matched.groups;
+
+	/** 前綴內連續空白為對齊排版，正規化為單空格作為分組鍵 */
+	const prefix = rawPrefix.replace(/[ \t]+/g, ' ');
+
+	/** 兩段前綴為 category + function，單段前綴僅有 function */
+	const categoryIndex = prefix.indexOf(' ');
+	const component: IOllamaLogLlamaComponent = {
+		prefix,
+		category: categoryIndex === -1 ? undefined : prefix.slice(0, categoryIndex),
+		function: categoryIndex === -1 ? prefix : prefix.slice(categoryIndex + 1),
+	};
+
+	/** slot 表頭的 id / task 建為子物件；無表頭時省略，message 保留原文不變 */
+	const headerMatch = LLAMA_SLOT_HEADER_PATTERN.exec(message);
+	const header = headerMatch?.groups;
+	const slot: IOllamaLogLlamaSlot | undefined = header
+		? { id: Number(header['slotId']), task: Number(header['taskId']) }
+		: undefined;
+
+	/** 負載以剝除表頭後的訊息本文辨識，message 仍保留含表頭的原文 */
+	const body = headerMatch ? message.slice(headerMatch[0].length).trimStart() : message;
 
 	return {
 		supported: true,
 		kind: EnumOllamaLogKind.LLAMA,
 		raw: input,
-		/** 前綴內連續空白為對齊排版，正規化為單空格作為分組鍵 */
-		prefix: prefix.replace(/[ \t]+/g, ' '),
+		component,
+		slot,
+		payload: parseLlamaPayload(body),
 		message,
 	};
 }

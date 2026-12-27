@@ -73,13 +73,102 @@ export interface IOllamaLogGinRow extends IOllamaLogSupportedRow
 	path: string;
 }
 
+/** llama.cpp 元件前綴拆解 (Component)：前綴正規化空白後的分類結果 */
+export interface IOllamaLogLlamaComponent
+{
+	/** 完整前綴 (Prefix)，內部空白已正規化為單空格，如 slot print_timing */
+	prefix: string;
+	/** 首段類別 (Category)，如 slot / srv / cmn；單段前綴時省略 */
+	category?: string;
+	/** 次段函式 (Function)，如 print_timing / load_backend */
+	function: string;
+}
+
+/** slot 列表頭 (Slot Header)：訊息開頭的 id / task 結構化欄位 */
+export interface IOllamaLogLlamaSlot
+{
+	/** 槽位編號 (Slot Id)：表頭 id 欄位 */
+	id: number;
+	/** 任務編號 (Task Id)：表頭 task 欄位 */
+	task: number;
+}
+
+/** slot 列訊息負載型別 (Payload Kind)：依訊息格式辨識的結構化負載 */
+export enum EnumOllamaLogLlamaPayloadKind
+{
+	/** print_timing 的 prompt processing 進度 */
+	PROMPT_PROCESSING = 'promptProcessing',
+	/** operator() 的快取命中 */
+	CACHED_TOKENS = 'cachedTokens',
+	/** graph reallocation 重配置 */
+	GRAPH_REALLOC = 'graphRealloc',
+}
+
+/** print_timing 的 prompt processing 進度 (Prompt Processing) */
+export interface IOllamaLogLlamaPromptProcessingPayload
+{
+	/** 負載型別 (Payload Kind) */
+	kind: EnumOllamaLogLlamaPayloadKind.PROMPT_PROCESSING;
+	/** 本批已處理 token 數 (Tokens) */
+	nTokens: number;
+	/** 進度 (Progress)，0 至 1 */
+	progress: number;
+	/** 已耗時 (Elapsed)，秒 */
+	seconds: number;
+	/** 處理速率 (Tokens per Second) */
+	tokensPerSecond: number;
+}
+
+/** operator() 的快取命中 (Cached Tokens) */
+export interface IOllamaLogLlamaCachedTokensPayload
+{
+	/** 負載型別 (Payload Kind) */
+	kind: EnumOllamaLogLlamaPayloadKind.CACHED_TOKENS;
+	/** 快取命中 token 數 (Cached Tokens) */
+	cachedTokens: number;
+	/** 記憶體序列移除區間 (Memory Seq Rm)：起訖位置，end 表示至序列尾 */
+	memorySeqRm: {
+		/** 起始位置 (From) */
+		from: number;
+		/** 結束位置 (To)：end 或數值，源自 llama.cpp 外部格式 */
+		to: number | 'end';
+	};
+}
+
+/** graph reallocation 重配置 (Graph Realloc) */
+export interface IOllamaLogLlamaGraphReallocPayload
+{
+	/** 負載型別 (Payload Kind) */
+	kind: EnumOllamaLogLlamaPayloadKind.GRAPH_REALLOC;
+	/** 圖節點數 (Nodes) */
+	nodes: number;
+	/** 變更節點數 (Changed) */
+	changed: number;
+	/** 分割數 (Splits) */
+	splits: number;
+	/** 相同圖數 (Same) */
+	nSame: number;
+	/** 相異圖數 (Diff) */
+	nDiff: number;
+}
+
+/** llama.cpp 訊息負載 (Payload)：已辨識訊息的結構化欄位，未辨識時省略 */
+export type IOllamaLogLlamaPayload =
+	| IOllamaLogLlamaPromptProcessingPayload
+	| IOllamaLogLlamaCachedTokensPayload
+	| IOllamaLogLlamaGraphReallocPayload;
+
 /** llama.cpp 伺服器輸出列 */
 export interface IOllamaLogLlamaRow extends IOllamaLogSupportedRow
 {
 	/** 格式別 (Kind) */
 	kind: EnumOllamaLogKind.LLAMA;
-	/** 元件前綴 (Prefix)，內部空白已正規化為單空格，如 slot print_timing */
-	prefix: string;
+	/** 元件前綴拆解 (Component) */
+	component: IOllamaLogLlamaComponent;
+	/** slot 表頭 (Slot Header)：僅具 id / task 表頭的列才有 */
+	slot?: IOllamaLogLlamaSlot;
+	/** 訊息負載 (Payload)：已辨識訊息型別的結構化欄位，未辨識時省略 */
+	payload?: IOllamaLogLlamaPayload;
 	/** 冒號後的訊息 (Message) 原文 */
 	message: string;
 }

@@ -20,10 +20,30 @@ exports[`parseOllamaLogLine > GIN 行拆出請求欄位並轉換狀態碼型別 
 }
 `;
 
-exports[`parseOllamaLogLine > llama 行正規化前綴空白並保留訊息原文 1`] = `
+exports[`parseOllamaLogLine > llama 單段前綴僅拆出 function 且無 slot 子物件 1`] = `
 {
-  "explain": "llama.cpp 輸出解析：前綴 (Prefix) 空白正規化、訊息 (Message) 保留原文",
-  "tags": "llama, server-output",
+  "explain": "llama.cpp 輸出解析：單段前綴僅有 function，無表頭與可辨識負載時 slot / payload 省略",
+  "tags": "llama, server-output, single-prefix",
+  "input": {
+    "input": "load_backend: loaded CPU backend from <user_home>\\\\AppData\\\\ggml-cpu-haswell.dll"
+  },
+  "result": {
+    "supported": true,
+    "kind": "llama",
+    "raw": "load_backend: loaded CPU backend from <user_home>\\\\AppData\\\\ggml-cpu-haswell.dll",
+    "component": {
+      "prefix": "load_backend",
+      "function": "load_backend"
+    },
+    "message": "loaded CPU backend from <user_home>\\\\AppData\\\\ggml-cpu-haswell.dll"
+  }
+}
+`;
+
+exports[`parseOllamaLogLine > llama 行拆出前綴兩段式與 slot 表頭子物件 1`] = `
+{
+  "explain": "llama.cpp 輸出解析：前綴 (Prefix) 拆入 component 子物件，slot 表頭建為 slot 子物件",
+  "tags": "llama, server-output, slot-header",
   "input": {
     "input": "slot   operator(): id  0 | task 0 | new prompt"
   },
@@ -31,8 +51,109 @@ exports[`parseOllamaLogLine > llama 行正規化前綴空白並保留訊息原�
     "supported": true,
     "kind": "llama",
     "raw": "slot   operator(): id  0 | task 0 | new prompt",
-    "prefix": "slot operator()",
+    "component": {
+      "prefix": "slot operator()",
+      "category": "slot",
+      "function": "operator()"
+    },
+    "slot": {
+      "id": 0,
+      "task": 0
+    },
     "message": "id  0 | task 0 | new prompt"
+  }
+}
+`;
+
+exports[`parseOllamaLogLine > operator() 行解析快取命中負載與 end 區間 1`] = `
+{
+  "explain": "llama.cpp 輸出解析：cached n_tokens 負載轉為 payload 子物件，區間尾 end 保留字面值",
+  "tags": "llama, server-output, payload, cached-tokens",
+  "input": {
+    "input": "slot   operator(): id  0 | task 10131 | cached n_tokens = 3584, memory_seq_rm [3584, end)"
+  },
+  "result": {
+    "supported": true,
+    "kind": "llama",
+    "raw": "slot   operator(): id  0 | task 10131 | cached n_tokens = 3584, memory_seq_rm [3584, end)",
+    "component": {
+      "prefix": "slot operator()",
+      "category": "slot",
+      "function": "operator()"
+    },
+    "slot": {
+      "id": 0,
+      "task": 10131
+    },
+    "payload": {
+      "kind": "cachedTokens",
+      "cachedTokens": 3584,
+      "memorySeqRm": {
+        "from": 3584,
+        "to": "end"
+      }
+    },
+    "message": "id  0 | task 10131 | cached n_tokens = 3584, memory_seq_rm [3584, end)"
+  }
+}
+`;
+
+exports[`parseOllamaLogLine > print_timing 行解析 prompt processing 進度負載 1`] = `
+{
+  "explain": "llama.cpp 輸出解析：prompt processing 負載轉為 payload 子物件（數值化）",
+  "tags": "llama, server-output, payload, prompt-processing",
+  "input": {
+    "input": "slot print_timing: id  0 | task 10131 | prompt processing, n_tokens =   3584, progress = 0.02, t =   6.82 s / 525.50 tokens per second"
+  },
+  "result": {
+    "supported": true,
+    "kind": "llama",
+    "raw": "slot print_timing: id  0 | task 10131 | prompt processing, n_tokens =   3584, progress = 0.02, t =   6.82 s / 525.50 tokens per second",
+    "component": {
+      "prefix": "slot print_timing",
+      "category": "slot",
+      "function": "print_timing"
+    },
+    "slot": {
+      "id": 0,
+      "task": 10131
+    },
+    "payload": {
+      "kind": "promptProcessing",
+      "nTokens": 3584,
+      "progress": 0.02,
+      "seconds": 6.82,
+      "tokensPerSecond": 525.5
+    },
+    "message": "id  0 | task 10131 | prompt processing, n_tokens =   3584, progress = 0.02, t =   6.82 s / 525.50 tokens per second"
+  }
+}
+`;
+
+exports[`parseOllamaLogLine > sched_graph_realloc 行解析重配置數值負載 1`] = `
+{
+  "explain": "llama.cpp 輸出解析：graph reallocation 負載轉為 payload 子物件（五項數值）",
+  "tags": "llama, server-output, payload, graph-realloc",
+  "input": {
+    "input": "sched_graph_realloc: graph reallocation: nodes = 5956 (changed = 0), splits = 82, n_same = 1385, n_diff = 0"
+  },
+  "result": {
+    "supported": true,
+    "kind": "llama",
+    "raw": "sched_graph_realloc: graph reallocation: nodes = 5956 (changed = 0), splits = 82, n_same = 1385, n_diff = 0",
+    "component": {
+      "prefix": "sched_graph_realloc",
+      "function": "sched_graph_realloc"
+    },
+    "payload": {
+      "kind": "graphRealloc",
+      "nodes": 5956,
+      "changed": 0,
+      "splits": 82,
+      "nSame": 1385,
+      "nDiff": 0
+    },
+    "message": "graph reallocation: nodes = 5956 (changed = 0), splits = 82, n_same = 1385, n_diff = 0"
   }
 }
 `;
@@ -42,19 +163,19 @@ exports[`parseOllamaLogLine > slog 行拆出固定四鍵與屬性 1`] = `
   "explain": "slog 結構化日誌解析：time/level/source/msg 拆欄，屬性引號剝除並還原跳脫 (Unescape)",
   "tags": "slog, structured-log",
   "input": {
-    "input": "time=2026-12-23T22:40:00.014+08:00 level=INFO source=llama_server.go:580 msg=\\"starting llama-server\\" cmd=\\"C:\\\\\\\\Users\\\\\\\\user\\\\\\\\AppData\\" model=C:\\\\Users\\\\user\\\\.ollama reason=windows_cuda"
+    "input": "time=2026-12-23T22:40:00.014+08:00 level=INFO source=llama_server.go:580 msg=\\"starting llama-server\\" cmd=\\"<user_home>\\\\\\\\AppData\\" model=<user_home>\\\\.ollama reason=windows_cuda"
   },
   "result": {
     "supported": true,
     "kind": "slog",
-    "raw": "time=2026-12-23T22:40:00.014+08:00 level=INFO source=llama_server.go:580 msg=\\"starting llama-server\\" cmd=\\"C:\\\\\\\\Users\\\\\\\\user\\\\\\\\AppData\\" model=C:\\\\Users\\\\user\\\\.ollama reason=windows_cuda",
+    "raw": "time=2026-12-23T22:40:00.014+08:00 level=INFO source=llama_server.go:580 msg=\\"starting llama-server\\" cmd=\\"<user_home>\\\\\\\\AppData\\" model=<user_home>\\\\.ollama reason=windows_cuda",
     "time": "2026-12-23T22:40:00.014+08:00",
     "level": "INFO",
     "source": "llama_server.go:580",
     "msg": "starting llama-server",
     "attrs": {
-      "cmd": "C:\\\\Users\\\\user\\\\AppData",
-      "model": "C:\\\\Users\\\\user\\\\.ollama",
+      "cmd": "<user_home>\\\\AppData",
+      "model": "<user_home>\\\\.ollama",
       "reason": "windows_cuda"
     }
   }

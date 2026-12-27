@@ -84,6 +84,21 @@ function unionSorted(...collections: Array<Iterable<string> | undefined>): strin
 	return [...merged].sort();
 }
 
+/**
+ * 將樣本中的使用者環境路徑替換為佔位符 (Placeholder)：
+ * 先匹配較長的 AppData\\Local 前綴（尾端 lookahead 防誤切 LocalLow 等同前綴目錄），
+ * 再匹配使用者目錄；[\\]+ 同時涵蓋原始列的單反斜線與 slog / JSON 跳脫後的雙反斜線
+ *
+ * @param text - 樣本文本（原始列或序列化後的 JSON）
+ * @returns 路徑已標準化的文本
+ */
+function normalizeSamplePaths(text: string): string
+{
+	return text
+		.replace(/[a-z]:[\\]+Users[\\]+[^\\"]+[\\]+AppData[\\]+Local(?=[\\/"]|$)/igm, '<local_appdata>')
+		.replace(/[a-z]:[\\]+Users[\\]+[^\\"]+/ig, '<user_home>');
+}
+
 /** 樣本收集狀態 (Sample State)：各 kind 的樣本列、觸發次數與窗口進度 */
 interface ISampleState {
 	/** 各 kind 樣本列：原始列與分析結果並存，累積不清除 */
@@ -183,7 +198,7 @@ async function main(): Promise<void>
 				}
 				case EnumOllamaLogKind.LLAMA:
 				{
-					prefixes.add(row.prefix);
+					prefixes.add(row.component.prefix);
 					break;
 				}
 				default:
@@ -236,13 +251,18 @@ async function main(): Promise<void>
 
 	/**
 	 * 各 kind 樣本各別寫入 temp 子資料夾：每 kind 一組 .log（原始列）與 .json（分析後結果），
-	 * 內容為該 kind 各窗口累積收錄的樣本（未出現的 kind 則不產出檔案）
+	 * 內容為該 kind 各窗口累積收錄的樣本（未出現的 kind 則不產出檔案），
+	 * 輸出前將使用者環境路徑替換為佔位符 (Placeholder)，使樣本不含機器專有資訊
 	 */
 	mkdirSync(__SAMPLE_DIR, { recursive: true });
 	for (const [kind, rows] of Object.entries(sampleState.rows))
 	{
-		writeFileSync(join(__SAMPLE_DIR, `${kind}.log`), `${rows.map(row => row.raw).join('\n')}\n`, 'utf8');
-		writeFileSync(join(__SAMPLE_DIR, `${kind}.json`), `${JSON.stringify(rows, null, '\t')}\n`, 'utf8');
+		/** 寫出前統一標準化路徑，原始列與 JSON 兩種輸出皆不含使用者目錄 */
+		const logText = normalizeSamplePaths(rows.map(row => row.raw).join('\n'));
+		const jsonText = normalizeSamplePaths(JSON.stringify(rows, null, '\t'));
+
+		writeFileSync(join(__SAMPLE_DIR, `${kind}.log`), `${logText}\n`, 'utf8');
+		writeFileSync(join(__SAMPLE_DIR, `${kind}.json`), `${jsonText}\n`, 'utf8');
 	}
 
 	console.log(`log files: ${fileCount}`);

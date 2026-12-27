@@ -4,13 +4,25 @@ import { EnumOllamaLogKind } from '../lib/log-row';
 import { parseOllamaLogLine } from '../lib/parse-log-line';
 
 /** 測試用 slog 行：含引號跳脫值 (Escape) 與裸屬性值 */
-const __SLOG_LINE = 'time=2026-12-23T22:40:00.014+08:00 level=INFO source=llama_server.go:580 msg="starting llama-server" cmd="C:\\\\Users\\\\user\\\\AppData" model=C:\\Users\\user\\.ollama reason=windows_cuda';
+const __SLOG_LINE = 'time=2026-12-23T22:40:00.014+08:00 level=INFO source=llama_server.go:580 msg="starting llama-server" cmd="<user_home>\\\\AppData" model=<user_home>\\.ollama reason=windows_cuda';
 
 /** 測試用 GIN 存取日誌行 (Access Log)：狀態碼、延遲與方法皆含對齊空白 */
 const __GIN_LINE = '[GIN] 2026/12/24 - 00:25:49 | 200 |    1m10s |       127.0.0.1 | POST     "/v1/chat/completions"';
 
-/** 測試用 llama.cpp 輸出行：前綴含對齊用連續空白與括號 */
+/** 測試用 llama.cpp 輸出行：前綴含對齊用連續空白與括號，訊息含 slot 表頭 */
 const __LLAMA_LINE = 'slot   operator(): id  0 | task 0 | new prompt';
+
+/** 測試用 llama.cpp 單段前綴行：無 slot 表頭 */
+const __LLAMA_SINGLE_PREFIX_LINE = 'load_backend: loaded CPU backend from <user_home>\\AppData\\ggml-cpu-haswell.dll';
+
+/** 測試用 print_timing 進度行：prompt processing 負載 */
+const __LLAMA_PROMPT_PROCESSING_LINE = 'slot print_timing: id  0 | task 10131 | prompt processing, n_tokens =   3584, progress = 0.02, t =   6.82 s / 525.50 tokens per second';
+
+/** 測試用 operator() 快取命中行：cached n_tokens 負載，區間尾為 end */
+const __LLAMA_CACHED_TOKENS_LINE = 'slot   operator(): id  0 | task 10131 | cached n_tokens = 3584, memory_seq_rm [3584, end)';
+
+/** 測試用 sched_graph_realloc 行：重配置數值負載 */
+const __LLAMA_GRAPH_REALLOC_LINE = 'sched_graph_realloc: graph reallocation: nodes = 5956 (changed = 0), splits = 82, n_same = 1385, n_diff = 0';
 
 describe('parseOllamaLogLine', () =>
 {
@@ -30,8 +42,8 @@ describe('parseOllamaLogLine', () =>
 			source: 'llama_server.go:580',
 			msg: 'starting llama-server',
 			attrs: {
-				cmd: 'C:\\Users\\user\\AppData',
-				model: 'C:\\Users\\user\\.ollama',
+				cmd: '<user_home>\\AppData',
+				model: '<user_home>\\.ollama',
 				reason: 'windows_cuda',
 			},
 		});
@@ -69,25 +81,151 @@ describe('parseOllamaLogLine', () =>
 		});
 	});
 
-	test('llama 行正規化前綴空白並保留訊息原文', (t: test.TestContext) =>
+	test('llama 行拆出前綴兩段式與 slot 表頭子物件', (t: test.TestContext) =>
 	{
 		const row = parseOllamaLogLine(__LLAMA_LINE);
 
 		/**
-		 * 鎖定核心契約：前綴連續空白收斂為單空格作為分組鍵，
-		 * 冒號後訊息的內部空白原樣保留
+		 * 鎖定核心契約：前綴連續空白收斂為單空格後拆入 component 子物件，
+		 * 表頭 id / task 建為 slot 子物件，冒號後訊息的內部空白原樣保留
 		 */
 		t.assert.partialDeepStrictEqual(row, {
 			supported: true,
 			kind: EnumOllamaLogKind.LLAMA,
-			prefix: 'slot operator()',
+			component: {
+				prefix: 'slot operator()',
+				category: 'slot',
+				function: 'operator()',
+			},
+			slot: { id: 0, task: 0 },
 			message: 'id  0 | task 0 | new prompt',
 		});
 
 		t.assert.snapshot({
-			explain: 'llama.cpp 輸出解析：前綴 (Prefix) 空白正規化、訊息 (Message) 保留原文',
-			tags: 'llama, server-output',
+			explain: 'llama.cpp 輸出解析：前綴 (Prefix) 拆入 component 子物件，slot 表頭建為 slot 子物件',
+			tags: 'llama, server-output, slot-header',
 			input: { input: __LLAMA_LINE },
+			result: row,
+		});
+	});
+
+	test('llama 單段前綴僅拆出 function 且無 slot 子物件', (t: test.TestContext) =>
+	{
+		const row = parseOllamaLogLine(__LLAMA_SINGLE_PREFIX_LINE);
+
+		/** 鎖定核心契約：單段前綴無 category，無 id / task 表頭時 slot 與 payload 省略 */
+		t.assert.partialDeepStrictEqual(row, {
+			supported: true,
+			kind: EnumOllamaLogKind.LLAMA,
+			component: {
+				prefix: 'load_backend',
+				category: undefined,
+				function: 'load_backend',
+			},
+			slot: undefined,
+			payload: undefined,
+			message: 'loaded CPU backend from <user_home>\\AppData\\ggml-cpu-haswell.dll',
+		});
+
+		t.assert.snapshot({
+			explain: 'llama.cpp 輸出解析：單段前綴僅有 function，無表頭與可辨識負載時 slot / payload 省略',
+			tags: 'llama, server-output, single-prefix',
+			input: { input: __LLAMA_SINGLE_PREFIX_LINE },
+			result: row,
+		});
+	});
+
+	test('print_timing 行解析 prompt processing 進度負載', (t: test.TestContext) =>
+	{
+		const row = parseOllamaLogLine(__LLAMA_PROMPT_PROCESSING_LINE);
+
+		/** 鎖定核心契約：進度負載數值化（nTokens / progress / seconds / tokensPerSecond），message 保留原文 */
+		t.assert.partialDeepStrictEqual(row, {
+			supported: true,
+			kind: EnumOllamaLogKind.LLAMA,
+			component: {
+				prefix: 'slot print_timing',
+				category: 'slot',
+				function: 'print_timing',
+			},
+			slot: { id: 0, task: 10131 },
+			payload: {
+				kind: 'promptProcessing',
+				nTokens: 3584,
+				progress: 0.02,
+				seconds: 6.82,
+				tokensPerSecond: 525.5,
+			},
+			message: 'id  0 | task 10131 | prompt processing, n_tokens =   3584, progress = 0.02, t =   6.82 s / 525.50 tokens per second',
+		});
+
+		t.assert.snapshot({
+			explain: 'llama.cpp 輸出解析：prompt processing 負載轉為 payload 子物件（數值化）',
+			tags: 'llama, server-output, payload, prompt-processing',
+			input: { input: __LLAMA_PROMPT_PROCESSING_LINE },
+			result: row,
+		});
+	});
+
+	test('operator() 行解析快取命中負載與 end 區間', (t: test.TestContext) =>
+	{
+		const row = parseOllamaLogLine(__LLAMA_CACHED_TOKENS_LINE);
+
+		/** 鎖定核心契約：快取命中數值化，memory_seq_rm 區間尾保留 end 字面值 */
+		t.assert.partialDeepStrictEqual(row, {
+			supported: true,
+			kind: EnumOllamaLogKind.LLAMA,
+			component: {
+				prefix: 'slot operator()',
+				category: 'slot',
+				function: 'operator()',
+			},
+			slot: { id: 0, task: 10131 },
+			payload: {
+				kind: 'cachedTokens',
+				cachedTokens: 3584,
+				memorySeqRm: { from: 3584, to: 'end' },
+			},
+			message: 'id  0 | task 10131 | cached n_tokens = 3584, memory_seq_rm [3584, end)',
+		});
+
+		t.assert.snapshot({
+			explain: 'llama.cpp 輸出解析：cached n_tokens 負載轉為 payload 子物件，區間尾 end 保留字面值',
+			tags: 'llama, server-output, payload, cached-tokens',
+			input: { input: __LLAMA_CACHED_TOKENS_LINE },
+			result: row,
+		});
+	});
+
+	test('sched_graph_realloc 行解析重配置數值負載', (t: test.TestContext) =>
+	{
+		const row = parseOllamaLogLine(__LLAMA_GRAPH_REALLOC_LINE);
+
+		/** 鎖定核心契約：單段前綴無 category，重配置五項數值全數轉入 payload */
+		t.assert.partialDeepStrictEqual(row, {
+			supported: true,
+			kind: EnumOllamaLogKind.LLAMA,
+			component: {
+				prefix: 'sched_graph_realloc',
+				category: undefined,
+				function: 'sched_graph_realloc',
+			},
+			slot: undefined,
+			payload: {
+				kind: 'graphRealloc',
+				nodes: 5956,
+				changed: 0,
+				splits: 82,
+				nSame: 1385,
+				nDiff: 0,
+			},
+			message: 'graph reallocation: nodes = 5956 (changed = 0), splits = 82, n_same = 1385, n_diff = 0',
+		});
+
+		t.assert.snapshot({
+			explain: 'llama.cpp 輸出解析：graph reallocation 負載轉為 payload 子物件（五項數值）',
+			tags: 'llama, server-output, payload, graph-realloc',
+			input: { input: __LLAMA_GRAPH_REALLOC_LINE },
 			result: row,
 		});
 	});
