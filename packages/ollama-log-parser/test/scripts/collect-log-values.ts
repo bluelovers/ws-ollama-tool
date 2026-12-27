@@ -85,18 +85,21 @@ function unionSorted(...collections: Array<Iterable<string> | undefined>): strin
 }
 
 /**
- * 將樣本中的使用者環境路徑替換為佔位符 (Placeholder)：
- * 先匹配較長的 AppData\\Local 前綴（尾端 lookahead 防誤切 LocalLow 等同前綴目錄），
- * 再匹配使用者目錄；[\\]+ 同時涵蓋原始列的單反斜線與 slog / JSON 跳脫後的雙反斜線
+ * 將樣本中的使用者環境路徑與機密值替換為佔位符 (Placeholder)：
+ * 路徑先匹配較長的 AppData\\Local 前綴再匹配使用者目錄（[\\]+ 涵蓋單／雙反斜線）；
+ * hash 與 token 以特徵模式取代，防止意外洩漏
  *
  * @param text - 樣本文本（原始列或序列化後的 JSON）
- * @returns 路徑已標準化的文本
+ * @returns 已標準化的文本
  */
-function normalizeSamplePaths(text: string): string
+function normalizeSampleText(text: string): string
 {
 	return text
 		.replace(/[a-z]:[\\]+Users[\\]+[^\\"]+[\\]+AppData[\\]+Local(?=[\\/"]|$)/igm, '<local_appdata>')
-		.replace(/[a-z]:[\\]+Users[\\]+[^\\"]+/ig, '<user_home>');
+		.replace(/[a-z]:[\\]+Users[\\]+[^\\"]+/ig, '<user_home>')
+		.replace(/\b(?:sha256-)?[0-9a-f]{64}\b/g, '<hash>')
+		.replace(/\b(?:sk|pk)-(?:live|test)?[A-Za-z0-9_-]{16,}\b/g, '<token>')
+		.replace(/\bBearer\s+[A-Za-z0-9._~+/=-]{16,}/g, 'Bearer <token>');
 }
 
 /** 樣本收集狀態 (Sample State)：各 kind 的樣本列、觸發次數與窗口進度 */
@@ -252,14 +255,14 @@ async function main(): Promise<void>
 	/**
 	 * 各 kind 樣本各別寫入 temp 子資料夾：每 kind 一組 .log（原始列）與 .json（分析後結果），
 	 * 內容為該 kind 各窗口累積收錄的樣本（未出現的 kind 則不產出檔案），
-	 * 輸出前將使用者環境路徑替換為佔位符 (Placeholder)，使樣本不含機器專有資訊
+	 * 輸出前將使用者環境路徑與機密值替換為佔位符 (Placeholder)，防止意外洩漏
 	 */
 	mkdirSync(__SAMPLE_DIR, { recursive: true });
 	for (const [kind, rows] of Object.entries(sampleState.rows))
 	{
-		/** 寫出前統一標準化路徑，原始列與 JSON 兩種輸出皆不含使用者目錄 */
-		const logText = normalizeSamplePaths(rows.map(row => row.raw).join('\n'));
-		const jsonText = normalizeSamplePaths(JSON.stringify(rows, null, '\t'));
+		/** 寫出前統一標準化，原始列與 JSON 兩種輸出皆不含使用者目錄與機密值 */
+		const logText = normalizeSampleText(rows.map(row => row.raw).join('\n'));
+		const jsonText = normalizeSampleText(JSON.stringify(rows, null, '\t'));
 
 		writeFileSync(join(__SAMPLE_DIR, `${kind}.log`), `${logText}\n`, 'utf8');
 		writeFileSync(join(__SAMPLE_DIR, `${kind}.json`), `${jsonText}\n`, 'utf8');
