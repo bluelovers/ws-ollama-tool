@@ -1,0 +1,62 @@
+exports[`parseOllamaLogLine > GIN 行拆出請求欄位並轉換狀態碼型別 1`] = `
+{
+  "explain": "GIN 存取日誌解析：以 | 分隔欄位，狀態碼轉為 number、延遲保留原始字串",
+  "tags": "gin, access-log",
+  "input": {
+    "input": "[GIN] 2026/12/24 - 00:25:49 | 200 |    1m10s |       127.0.0.1 | POST     \\"/v1/chat/completions\\""
+  },
+  "result": {
+    "supported": true,
+    "kind": "gin",
+    "raw": "[GIN] 2026/12/24 - 00:25:49 | 200 |    1m10s |       127.0.0.1 | POST     \\"/v1/chat/completions\\"",
+    "date": "2026/12/24",
+    "time": "00:25:49",
+    "status": 200,
+    "latency": "1m10s",
+    "client": "127.0.0.1",
+    "method": "POST",
+    "path": "/v1/chat/completions"
+  }
+}
+`;
+
+exports[`parseOllamaLogLine > llama 行正規化前綴空白並保留訊息原文 1`] = `
+{
+  "explain": "llama.cpp 輸出解析：前綴 (Prefix) 空白正規化、訊息 (Message) 保留原文",
+  "tags": "llama, server-output",
+  "input": {
+    "input": "slot   operator(): id  0 | task 0 | new prompt"
+  },
+  "result": {
+    "supported": true,
+    "kind": "llama",
+    "raw": "slot   operator(): id  0 | task 0 | new prompt",
+    "prefix": "slot operator()",
+    "message": "id  0 | task 0 | new prompt"
+  }
+}
+`;
+
+exports[`parseOllamaLogLine > slog 行拆出固定四鍵與屬性 1`] = `
+{
+  "explain": "slog 結構化日誌解析：time/level/source/msg 拆欄，屬性引號剝除並還原跳脫 (Unescape)",
+  "tags": "slog, structured-log",
+  "input": {
+    "input": "time=2026-12-23T22:40:00.014+08:00 level=INFO source=llama_server.go:580 msg=\\"starting llama-server\\" cmd=\\"C:\\\\\\\\Users\\\\\\\\user\\\\\\\\AppData\\" model=C:\\\\Users\\\\user\\\\.ollama reason=windows_cuda"
+  },
+  "result": {
+    "supported": true,
+    "kind": "slog",
+    "raw": "time=2026-12-23T22:40:00.014+08:00 level=INFO source=llama_server.go:580 msg=\\"starting llama-server\\" cmd=\\"C:\\\\\\\\Users\\\\\\\\user\\\\\\\\AppData\\" model=C:\\\\Users\\\\user\\\\.ollama reason=windows_cuda",
+    "time": "2026-12-23T22:40:00.014+08:00",
+    "level": "INFO",
+    "source": "llama_server.go:580",
+    "msg": "starting llama-server",
+    "attrs": {
+      "cmd": "C:\\\\Users\\\\user\\\\AppData",
+      "model": "C:\\\\Users\\\\user\\\\.ollama",
+      "reason": "windows_cuda"
+    }
+  }
+}
+`;

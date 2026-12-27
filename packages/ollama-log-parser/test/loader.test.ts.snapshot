@@ -1,0 +1,18 @@
+exports[`ollamaLogLoader > server-5.log 的支援狀態分佈 1`] = `
+{
+  "explain": "server-5.log 載入後的列數分佈：三種已支援格式與尚未支援列的數量",
+  "tags": "loader, integration, stats",
+  "input": {
+    "file": "server-5.log"
+  },
+  "result": {
+    "total": 2962,
+    "stats": {
+      "slog": 25,
+      "gin": 472,
+      "llama": 2319,
+      "unsupported": 146
+    }
+  }
+}
+`;
