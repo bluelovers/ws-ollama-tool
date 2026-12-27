@@ -24,6 +24,12 @@ const __LLAMA_CACHED_TOKENS_LINE = 'slot   operator(): id  0 | task 10131 | cach
 /** 測試用 sched_graph_realloc 行：重配置數值負載 */
 const __LLAMA_GRAPH_REALLOC_LINE = 'sched_graph_realloc: graph reallocation: nodes = 5956 (changed = 0), splits = 82, n_same = 1385, n_diff = 0';
 
+/** 測試用 sampler params 續行：tab 縮排的 key = value 數值對 */
+const __PARAMS_LINE = '\ttop_k = 20, top_p = 0.950, min_p = 0.000, top_n_sigma = -1.000, temp = 1.000';
+
+/** 測試用 sampler params 區塊表頭行：負載為空參數表，待續行併入 */
+const __SAMPLER_PARAMS_HEADER_LINE = 'slot launch_slot_: id  0 | task -1 | sampler params: ';
+
 describe('parseOllamaLogLine', () =>
 {
 	test('slog 行拆出固定四鍵與屬性', (t: test.TestContext) =>
@@ -226,6 +232,60 @@ describe('parseOllamaLogLine', () =>
 			explain: 'llama.cpp 輸出解析：graph reallocation 負載轉為 payload 子物件（五項數值）',
 			tags: 'llama, server-output, payload, graph-realloc',
 			input: { input: __LLAMA_GRAPH_REALLOC_LINE },
+			result: row,
+		});
+	});
+
+	test('sampler params 續行解析為數值參數表', (t: test.TestContext) =>
+	{
+		const row = parseOllamaLogLine(__PARAMS_LINE);
+
+		/** 鎖定核心契約：tab 縮排的 key = value 全數轉為 number，含負值 */
+		t.assert.partialDeepStrictEqual(row, {
+			supported: true,
+			kind: EnumOllamaLogKind.PARAMS,
+			params: {
+				top_k: 20,
+				top_p: 0.95,
+				min_p: 0,
+				top_n_sigma: -1,
+				temp: 1,
+			},
+		});
+
+		t.assert.snapshot({
+			explain: 'sampler params 續行解析：tab 縮排 key = value 轉為數值參數表 (Params)',
+			tags: 'params, sampler, continuation',
+			input: { input: __PARAMS_LINE },
+			result: row,
+		});
+	});
+
+	test('sampler params 表頭識別為空參數表負載', (t: test.TestContext) =>
+	{
+		const row = parseOllamaLogLine(__SAMPLER_PARAMS_HEADER_LINE);
+
+		/**
+		 * 鎖定核心契約：表頭為 llama 列且負載為 samplerParams 空參數表，
+		 * 續行由載入器併入此表——單行解析不含跨行狀態
+		 */
+		t.assert.partialDeepStrictEqual(row, {
+			supported: true,
+			kind: EnumOllamaLogKind.LLAMA,
+			component: {
+				prefix: 'slot launch_slot_',
+				category: 'slot',
+				function: 'launch_slot_',
+			},
+			slot: { id: 0, task: -1 },
+			payload: { kind: 'samplerParams', params: {} },
+			message: 'id  0 | task -1 | sampler params: ',
+		});
+
+		t.assert.snapshot({
+			explain: 'sampler params 表頭解析：識別為 samplerParams 負載，參數表為空待續行併入',
+			tags: 'llama, server-output, payload, sampler-params',
+			input: { input: __SAMPLER_PARAMS_HEADER_LINE },
 			result: row,
 		});
 	});

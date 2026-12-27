@@ -14,6 +14,8 @@ export enum EnumOllamaLogKind
 	GIN = 'gin',
 	/** llama.cpp 伺服器輸出：元件前綴 (Prefix) + 冒號 + 訊息 */
 	LLAMA = 'llama',
+	/** 縮排的 key = value 數值續行 (Params)，如 sampler params 區塊 */
+	PARAMS = 'params',
 
 	/** 未支援分析的日誌列 */
 	UNSUPPORTED = 'unsupported',
@@ -24,7 +26,7 @@ export interface IOllamaLogRowBase
 {
 	/** 格式別 (Kind) */
 	kind: EnumOllamaLogKind;
-	/** 原始行文字 */
+	/** 原始行文字（sampler params 區塊的表頭列含併入的續行） */
 	raw: string;
 }
 
@@ -102,6 +104,8 @@ export enum EnumOllamaLogLlamaPayloadKind
 	CACHED_TOKENS = 'cachedTokens',
 	/** graph reallocation 重配置 */
 	GRAPH_REALLOC = 'graphRealloc',
+	/** sampler 參數區塊表頭 (Sampler Params)：參數由後續續行併入 */
+	SAMPLER_PARAMS = 'samplerParams',
 }
 
 /** print_timing 的 prompt processing 進度 (Prompt Processing) */
@@ -152,11 +156,21 @@ export interface IOllamaLogLlamaGraphReallocPayload
 	nDiff: number;
 }
 
+/** sampler 參數區塊表頭 (Sampler Params)：僅表頭列，參數由後續續行併入 */
+export interface IOllamaLogLlamaSamplerParamsPayload
+{
+	/** 負載型別 (Payload Kind) */
+	kind: EnumOllamaLogLlamaPayloadKind.SAMPLER_PARAMS;
+	/** 參數鍵值 (Params)：key → 數值，表頭解析時為空、由續行併入補齊 */
+	params: Record<string, number>;
+}
+
 /** llama.cpp 訊息負載 (Payload)：已辨識訊息的結構化欄位，未辨識時省略 */
 export type IOllamaLogLlamaPayload =
 	| IOllamaLogLlamaPromptProcessingPayload
 	| IOllamaLogLlamaCachedTokensPayload
-	| IOllamaLogLlamaGraphReallocPayload;
+	| IOllamaLogLlamaGraphReallocPayload
+	| IOllamaLogLlamaSamplerParamsPayload;
 
 /** llama.cpp 伺服器輸出列 */
 export interface IOllamaLogLlamaRow extends IOllamaLogSupportedRow
@@ -171,6 +185,15 @@ export interface IOllamaLogLlamaRow extends IOllamaLogSupportedRow
 	payload?: IOllamaLogLlamaPayload;
 	/** 冒號後的訊息 (Message) 原文 */
 	message: string;
+}
+
+/** 縮排數值參數續行 (Params Row)：tab 縮排的 key = value 數值對，如 sampler params 區塊 */
+export interface IOllamaLogParamsRow extends IOllamaLogSupportedRow
+{
+	/** 格式別 (Kind) */
+	kind: EnumOllamaLogKind.PARAMS;
+	/** 參數鍵值 (Params)：key → 數值 */
+	params: Record<string, number>;
 }
 
 /** 尚未支援分析的日誌列：僅保留原始行，待後續補上解析規則 */
@@ -189,7 +212,8 @@ export type IOllamaLogRowKindSupported = Exclude<EnumOllamaLogKind, EnumOllamaLo
 export type IOllamaLogRowSupported =
 	| IOllamaLogSlogRow
 	| IOllamaLogGinRow
-	| IOllamaLogLlamaRow;
+	| IOllamaLogLlamaRow
+	| IOllamaLogParamsRow;
 
 /** parseLine 回傳的日誌列：以 supported 分流已支援與尚未支援的內容 */
 export type IOllamaLogRow =

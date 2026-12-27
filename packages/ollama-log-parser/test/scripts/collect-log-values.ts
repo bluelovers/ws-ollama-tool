@@ -4,7 +4,7 @@ import { join } from 'path';
 import { globStream, Options } from 'fast-glob';
 import { __ROOT_WS_TEST } from '../../../../__root_ws';
 import { __TEST_CACHE, __TEST_TEMP } from '../__root';
-import { EnumOllamaLogKind, IOllamaLogRow } from '../../lib/log-row';
+import { EnumOllamaLogKind, EnumOllamaLogLlamaPayloadKind, IOllamaLogLlamaRow, IOllamaLogRow } from '../../lib/log-row';
 import { ollamaLogLoader } from '../../lib/loader';
 
 /** 收集來源目錄 (Source Dir)：workspace 測試目錄下的 temp，*.log 所在處 */
@@ -54,6 +54,11 @@ interface ILogValueCache {
 	llama: {
 		/** 元件前綴 (Prefix) 集合 */
 		prefixes: string[];
+	};
+	/** 縮排數值參數 (Params) 收集 */
+	params: {
+		/** 參數鍵 (Param Key) 集合 */
+		keys: string[];
 	};
 }
 
@@ -149,6 +154,10 @@ async function main(): Promise<void>
 	const methods = new Set<string>();
 	const paths = new Set<string>();
 	const prefixes = new Set<string>();
+	const paramKeys = new Set<string>();
+
+	/** sampler params 表頭列：負載參數由續行延遲併入，留存參照供串流結束後收集 */
+	const samplerHeaders: IOllamaLogLlamaRow[] = [];
 
 	/** 未知格式別 (Unknown Kind) 暫存：收集期間留存，結束後統一回報 */
 	const unknownKinds = new Set<EnumOllamaLogKind>();
@@ -202,6 +211,20 @@ async function main(): Promise<void>
 				case EnumOllamaLogKind.LLAMA:
 				{
 					prefixes.add(row.component.prefix);
+
+					/** sampler params 表頭：負載的參數於續行併入後才齊全，留存參照 */
+					if (row.payload?.kind === EnumOllamaLogLlamaPayloadKind.SAMPLER_PARAMS)
+					{
+						samplerHeaders.push(row);
+					}
+					break;
+				}
+				case EnumOllamaLogKind.PARAMS:
+				{
+					for (const key of Object.keys(row.params))
+					{
+						paramKeys.add(key);
+					}
 					break;
 				}
 				default:
@@ -227,6 +250,22 @@ async function main(): Promise<void>
 	}
 
 	/**
+	 * 表頭負載的參數由續行延遲併入，串流結束後才齊全，
+	 * 故參數鍵自留存的表頭列統一收集
+	 */
+	for (const header of samplerHeaders)
+	{
+		const payload = header.payload;
+		if (payload?.kind === EnumOllamaLogLlamaPayloadKind.SAMPLER_PARAMS)
+		{
+			for (const key of Object.keys(payload.params))
+			{
+				paramKeys.add(key);
+			}
+		}
+	}
+
+	/**
 	 * 讀取既有快取：檔案不存在時視為空；
 	 * 本次收集僅與既有值取聯集，log 內資料減少或檔案不存在皆不會刪除既有快取內容
 	 */
@@ -246,6 +285,9 @@ async function main(): Promise<void>
 		},
 		llama: {
 			prefixes: unionSorted(existing?.llama?.prefixes, prefixes),
+		},
+		params: {
+			keys: unionSorted(existing?.params?.keys, paramKeys),
 		},
 	};
 
@@ -275,6 +317,7 @@ async function main(): Promise<void>
 	console.log(`slog: ${cache.slog.levels.length} levels, ${cache.slog.attrKeys.length} attrKeys`);
 	console.log(`gin: ${cache.gin.methods.length} methods, ${cache.gin.paths.length} paths`);
 	console.log(`llama: ${cache.llama.prefixes.length} prefixes`);
+	console.log(`params: ${cache.params.keys.length} keys`);
 }
 
 void main();

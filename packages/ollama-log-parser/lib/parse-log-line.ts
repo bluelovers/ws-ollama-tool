@@ -6,6 +6,7 @@ import {
 	IOllamaLogLlamaPayload,
 	IOllamaLogLlamaRow,
 	IOllamaLogLlamaSlot,
+	IOllamaLogParamsRow,
 	IOllamaLogRow,
 	IOllamaLogSlogRow,
 } from './log-row';
@@ -33,6 +34,12 @@ const LLAMA_CACHED_TOKENS_PATTERN = /^cached n_tokens = (?<cachedTokens>\d+), me
 
 /** graph reallocation 重配置訊息 (Graph Realloc) */
 const LLAMA_GRAPH_REALLOC_PATTERN = /^graph reallocation: nodes = (?<nodes>\d+) \(changed = (?<changed>\d+)\), splits = (?<splits>\d+), n_same = (?<nSame>\d+), n_diff = (?<nDiff>\d+)$/;
+
+/** 縮排數值參數續行 (Params)：縮排開頭，key = 數值以 ", " 相連 */
+const PARAMS_LINE_PATTERN = /^[ \t]+(?<pairs>(?:[a-z_][a-z0-9_]* = -?\d+(?:\.\d+)?)(?:, [a-z_][a-z0-9_]* = -?\d+(?:\.\d+)?)*)\s*$/;
+
+/** sampler 參數區塊表頭 (Sampler Params)：訊息本文僅此標題，參數由續行併入 */
+const LLAMA_SAMPLER_PARAMS_PATTERN = /^sampler params:\s*$/;
 
 /** slog 引號值的跳脫對照 (Escape Map)：還原 Go slog 輸出的轉義序列 */
 const SLOG_UNESCAPE_MAP: Record<string, string> = {
@@ -184,6 +191,15 @@ function parseLlamaPayload(body: string): IOllamaLogLlamaPayload | undefined
 		};
 	}
 
+	/** sampler 參數區塊表頭：參數不在本列，由後續續行併入負載 */
+	if (LLAMA_SAMPLER_PARAMS_PATTERN.test(body))
+	{
+		return {
+			kind: EnumOllamaLogLlamaPayloadKind.SAMPLER_PARAMS,
+			params: {},
+		};
+	}
+
 	return undefined;
 }
 
@@ -236,9 +252,59 @@ function parseLlamaRow(input: string): IOllamaLogLlamaRow | undefined
 }
 
 /**
+ * 解析縮排 key = value 續行的參數表 (Params)
+ *
+ * 兼作續行判定：不符格式回傳 undefined；
+ * 載入器 (Loader) 據此將續行併入所屬 sampler params 表頭列
+ *
+ * @param input - 單行日誌文字
+ * @returns 參數鍵值；不符續行格式時 undefined
+ */
+export function parseOllamaLogParams(input: string): Record<string, number> | undefined
+{
+	const matched = PARAMS_LINE_PATTERN.exec(input);
+	if (!matched?.groups)
+	{
+		return undefined;
+	}
+
+	/** 逐對拆解 key = value 並轉為數值，作為可分組分析的參數表 */
+	const params: Record<string, number> = {};
+	for (const pair of matched.groups['pairs'].split(', '))
+	{
+		const separatorIndex = pair.indexOf(' = ');
+		params[pair.slice(0, separatorIndex)] = Number(pair.slice(separatorIndex + 3));
+	}
+
+	return params;
+}
+
+/**
+ * 解析縮排數值參數續行 (Params Row)：僅脫離表頭的孤行才產出獨立列
+ *
+ * @param input - 單行日誌文字
+ * @returns params 列；不符 key = 數值格式時回傳 undefined
+ */
+function parseParamsRow(input: string): IOllamaLogParamsRow | undefined
+{
+	const params = parseOllamaLogParams(input);
+	if (!params)
+	{
+		return undefined;
+	}
+
+	return {
+		supported: true,
+		kind: EnumOllamaLogKind.PARAMS,
+		raw: input,
+		params,
+	};
+}
+
+/**
  * 解析單行 Ollama 日誌為日誌列 (Log Row)
  *
- * 依序嘗試三種已支援格式（slog → GIN → llama.cpp），皆不符者保留原始行並標記尚未支援，
+ * 依序嘗試四種已支援格式（slog → GIN → llama.cpp → 縮排參數），皆不符者保留原始行並標記尚未支援，
  * 使未解析內容可被辨識且不遺失原文
  *
  * @param input - 單行日誌文字
@@ -262,6 +328,12 @@ export function parseOllamaLogLine(input: string): IOllamaLogRow
 	if (llamaRow)
 	{
 		return llamaRow;
+	}
+
+	const paramsRow = parseParamsRow(input);
+	if (paramsRow)
+	{
+		return paramsRow;
 	}
 
 	return {

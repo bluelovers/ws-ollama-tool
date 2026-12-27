@@ -130,6 +130,57 @@ exports[`parseOllamaLogLine > print_timing 行解析 prompt processing 進度負
 }
 `;
 
+exports[`parseOllamaLogLine > sampler params 續行解析為數值參數表 1`] = `
+{
+  "explain": "sampler params 續行解析：tab 縮排 key = value 轉為數值參數表 (Params)",
+  "tags": "params, sampler, continuation",
+  "input": {
+    "input": "\\ttop_k = 20, top_p = 0.950, min_p = 0.000, top_n_sigma = -1.000, temp = 1.000"
+  },
+  "result": {
+    "supported": true,
+    "kind": "params",
+    "raw": "\\ttop_k = 20, top_p = 0.950, min_p = 0.000, top_n_sigma = -1.000, temp = 1.000",
+    "params": {
+      "top_k": 20,
+      "top_p": 0.95,
+      "min_p": 0,
+      "top_n_sigma": -1,
+      "temp": 1
+    }
+  }
+}
+`;
+
+exports[`parseOllamaLogLine > sampler params 表頭識別為空參數表負載 1`] = `
+{
+  "explain": "sampler params 表頭解析：識別為 samplerParams 負載，參數表為空待續行併入",
+  "tags": "llama, server-output, payload, sampler-params",
+  "input": {
+    "input": "slot launch_slot_: id  0 | task -1 | sampler params: "
+  },
+  "result": {
+    "supported": true,
+    "kind": "llama",
+    "raw": "slot launch_slot_: id  0 | task -1 | sampler params: ",
+    "component": {
+      "prefix": "slot launch_slot_",
+      "category": "slot",
+      "function": "launch_slot_"
+    },
+    "slot": {
+      "id": 0,
+      "task": -1
+    },
+    "payload": {
+      "kind": "samplerParams",
+      "params": {}
+    },
+    "message": "id  0 | task -1 | sampler params: "
+  }
+}
+`;
+
 exports[`parseOllamaLogLine > sched_graph_realloc 行解析重配置數值負載 1`] = `
 {
   "explain": "llama.cpp 輸出解析：graph reallocation 負載轉為 payload 子物件（五項數值）",

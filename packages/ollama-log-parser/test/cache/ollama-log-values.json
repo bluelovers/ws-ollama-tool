@@ -134,5 +134,30 @@
 			"srv update_slots",
 			"warmup"
 		]
+	},
+	"params": {
+		"keys": [
+			"adaptive_decay",
+			"adaptive_target",
+			"dry_allowed_length",
+			"dry_base",
+			"dry_multiplier",
+			"dry_penalty_last_n",
+			"frequency_penalty",
+			"min_p",
+			"mirostat",
+			"mirostat_ent",
+			"mirostat_lr",
+			"presence_penalty",
+			"repeat_last_n",
+			"repeat_penalty",
+			"temp",
+			"top_k",
+			"top_n_sigma",
+			"top_p",
+			"typical_p",
+			"xtc_probability",
+			"xtc_threshold"
+		]
 	}
 }
