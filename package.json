@@ -54,6 +54,7 @@
     "sort-package-json:ws": "yarn-tool ws sort"
   },
   "dependencies": {
+    "@lazy-assert/node-snapshot-serializers": "^1.0.13",
     "ts-type": "^3.0.29",
     "tslib": "^2.9.1"
   },
