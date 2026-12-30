@@ -5,6 +5,15 @@
  * 已支援者附帶格式別 (Kind) 與解析後欄位，尚未支援者僅保留原始行 (raw)。
  */
 
+import {
+	EnumOllamaLogGinMethod,
+	EnumOllamaLogGinPath,
+	EnumOllamaLogLlamaPrefix,
+	EnumOllamaLogParamsKey,
+	EnumOllamaLogSlogAttrKey,
+	EnumOllamaLogSlogLevel,
+} from './log-values';
+
 /** 日誌格式 (Log Kind)：已支援分析的行所屬格式 */
 export enum EnumOllamaLogKind
 {
@@ -44,14 +53,14 @@ export interface IOllamaLogSlogRow extends IOllamaLogSupportedRow
 	kind: EnumOllamaLogKind.SLOG;
 	/** 時間戳 (Timestamp)，RFC3339 格式 */
 	time: string;
-	/** 日誌層級 (Level)，如 INFO */
-	level: string;
+	/** 日誌層級 (Level)，如 INFO；未收錄於列舉者以字串表示 */
+	level: EnumOllamaLogSlogLevel | (string & {});
 	/** 來源位置 (Source)，如 routes.go:2533 */
 	source: string;
 	/** 訊息 (Message)，跳脫已還原 */
 	msg: string;
-	/** msg 之後的 key=value 屬性，引號已剝除、跳脫已還原 */
-	attrs: Record<string, string>;
+	/** msg 之後的 key=value 屬性，引號已剝除、跳脫已還原；未收錄鍵以開放索引表示 */
+	attrs: Partial<Record<EnumOllamaLogSlogAttrKey, string>> & Record<string, string>;
 }
 
 /** GIN 存取日誌列 */
@@ -69,17 +78,17 @@ export interface IOllamaLogGinRow extends IOllamaLogSupportedRow
 	latency: string;
 	/** 用戶端位址 (Client Address) */
 	client: string;
-	/** HTTP 方法 (Method)，如 GET */
-	method: string;
-	/** 請求路徑 (Path) */
-	path: string;
+	/** HTTP 方法 (Method)，如 GET；未收錄方法以字串表示 */
+	method: EnumOllamaLogGinMethod | (string & {});
+	/** 請求路徑 (Path)；未收錄路徑以字串表示 */
+	path: EnumOllamaLogGinPath | (string & {});
 }
 
 /** llama.cpp 元件前綴拆解 (Component)：前綴正規化空白後的分類結果 */
 export interface IOllamaLogLlamaComponent
 {
-	/** 完整前綴 (Prefix)，內部空白已正規化為單空格，如 slot print_timing */
-	prefix: string;
+	/** 完整前綴 (Prefix)，內部空白已正規化為單空格，如 slot print_timing；未收錄前綴以字串表示 */
+	prefix: EnumOllamaLogLlamaPrefix | (string & {});
 	/** 首段類別 (Category)，如 slot / srv / cmn；單段前綴時省略 */
 	category?: string;
 	/** 次段函式 (Function)，如 print_timing / load_backend */
@@ -291,13 +300,16 @@ export interface IOllamaLogLlamaSlotsIdlePayload
 	kind: EnumOllamaLogLlamaPayloadKind.SLOTS_IDLE;
 }
 
+/** 參數鍵值 (Params Map)：已知參數鍵具屬性提示，未收錄鍵以開放索引表示 */
+export type IOllamaLogParamsMap = Partial<Record<EnumOllamaLogParamsKey, number>> & Record<string, number>;
+
 /** sampler 參數區塊表頭 (Sampler Params)：僅表頭列，參數由後續續行併入 */
 export interface IOllamaLogLlamaSamplerParamsPayload
 {
 	/** 負載型別 (Payload Kind) */
 	kind: EnumOllamaLogLlamaPayloadKind.SAMPLER_PARAMS;
 	/** 參數鍵值 (Params)：key → 數值，表頭解析時為空、由續行併入補齊 */
-	params: Record<string, number>;
+	params: IOllamaLogParamsMap;
 }
 
 /** llama.cpp 訊息負載 (Payload)：已辨識訊息的結構化欄位，未辨識時省略 */
@@ -338,7 +350,7 @@ export interface IOllamaLogParamsRow extends IOllamaLogSupportedRow
 	/** 格式別 (Kind) */
 	kind: EnumOllamaLogKind.PARAMS;
 	/** 參數鍵值 (Params)：key → 數值 */
-	params: Record<string, number>;
+	params: IOllamaLogParamsMap;
 }
 
 /** 尚未支援分析的日誌列：僅保留原始行，待後續補上解析規則 */

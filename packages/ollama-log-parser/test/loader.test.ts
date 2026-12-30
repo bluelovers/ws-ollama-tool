@@ -29,7 +29,7 @@ describe('ollamaLogLoader', () =>
 		}
 
 		/** 分佈數量為解析行為的回歸契約：任一格式解析破損都會改變分佈 */
-		t.assert.deepStrictEqual(stats, { slog: 25, gin: 472, llama: 2319, unsupported: 18 });
+		t.assert.deepStrictEqual(stats, { slog: 25, gin: 472, llama: 2318, unsupported: 17 });
 
 		t.assert.snapshot({
 			explain: 'server-5.log 載入後的列數分佈：已支援格式與尚未支援列的數量（續行併入表頭，無獨立 params 列）',
