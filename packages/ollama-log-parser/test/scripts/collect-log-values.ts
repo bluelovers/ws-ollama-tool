@@ -80,8 +80,8 @@ interface ILogValueCache {
 		compilers: string[];
 		/** 目標平台 (Platform) 集合，如 Windows AMD64 */
 		platforms: string[];
-		/** 監聽位址 (Url) 集合 */
-		urls: string[];
+		/** 監聽位址 (Url) 集合：不紀錄——埠號為隨機開啟的臨時埠 (Ephemeral Port)，每次執行皆不同，收錄僅產生雜訊、不具斷言意義 */
+		// urls: string[];
 		/** 裝置識別 (Device Id) 集合，如 CPU / CUDA0 */
 		deviceIds: string[];
 		/** 裝置名稱 (Device Name) 集合 */
@@ -195,7 +195,7 @@ async function main(): Promise<void>
 	const commits = new Set<string>();
 	const compilers = new Set<string>();
 	const platforms = new Set<string>();
-	const urls = new Set<string>();
+	// const urls = new Set<string>();
 	const deviceIds = new Set<string>();
 	const deviceNames = new Set<string>();
 	const paramKeys = new Set<string>();
@@ -295,11 +295,12 @@ async function main(): Promise<void>
 								platforms.add(payload.platform);
 								break;
 							}
-							case EnumOllamaLogLlamaPayloadKind.LISTENING:
-							{
-								urls.add(payload.url);
-								break;
-							}
+							// 監聽位址不收錄，原因見 ILogValueCache.llama.urls
+							// case EnumOllamaLogLlamaPayloadKind.LISTENING:
+							// {
+							// 	urls.add(payload.url);
+							// 	break;
+							// }
 							default:
 							{
 								break;
@@ -403,7 +404,7 @@ async function main(): Promise<void>
 			commits: unionSorted(existing?.llama?.commits, commits),
 			compilers: unionSorted(existing?.llama?.compilers, compilers),
 			platforms: unionSorted(existing?.llama?.platforms, platforms),
-			urls: unionSorted(existing?.llama?.urls, urls),
+			// urls: unionSorted(existing?.llama?.urls, urls),
 			deviceIds: unionSorted(existing?.llama?.deviceIds, deviceIds),
 			deviceNames: unionSorted(existing?.llama?.deviceNames, deviceNames),
 		},
@@ -438,7 +439,7 @@ async function main(): Promise<void>
 	console.log(`slog: ${cache.slog.levels.length} levels, ${cache.slog.attrKeys.length} attrKeys, ${cache.slog.sources.length} sources`);
 	console.log(`gin: ${cache.gin.methods.length} methods, ${cache.gin.paths.length} paths, ${cache.gin.statuses.length} statuses`);
 	console.log(`llama: ${cache.llama.prefixes.length} prefixes, ${cache.llama.payloadKinds.length} payloadKinds`);
-	console.log(`llama payload: ${cache.llama.groups.length} groups, ${cache.llama.flags.length} flags, ${cache.llama.kwargs.length} kwargs, ${cache.llama.deviceIds.length} deviceIds, ${cache.llama.deviceNames.length} deviceNames, ${cache.llama.commits.length} commits, ${cache.llama.compilers.length} compilers, ${cache.llama.platforms.length} platforms, ${cache.llama.urls.length} urls`);
+	console.log(`llama payload: ${cache.llama.groups.length} groups, ${cache.llama.flags.length} flags, ${cache.llama.kwargs.length} kwargs, ${cache.llama.deviceIds.length} deviceIds, ${cache.llama.deviceNames.length} deviceNames, ${cache.llama.commits.length} commits, ${cache.llama.compilers.length} compilers, ${cache.llama.platforms.length} platforms`);
 	console.log(`params: ${cache.params.keys.length} keys`);
 }
 

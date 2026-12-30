@@ -218,20 +218,6 @@
 		"platforms": [
 			"Windows AMD64"
 		],
-		"urls": [
-			"http://localhost:50063",
-			"http://localhost:50462",
-			"http://localhost:51088",
-			"http://localhost:52346",
-			"http://localhost:54232",
-			"http://localhost:56277",
-			"http://localhost:61070",
-			"http://localhost:62279",
-			"http://localhost:63957",
-			"http://localhost:64405",
-			"http://localhost:64467",
-			"http://localhost:64497"
-		],
 		"deviceIds": [
 			"CPU",
 			"CUDA0"
