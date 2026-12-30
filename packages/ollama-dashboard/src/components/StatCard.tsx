@@ -19,11 +19,12 @@ export interface IStatCardProps
 export function StatCard(props: IStatCardProps)
 {
 	return (
-		<article class="stat-card">
-			<h2>{props.title}</h2>
-			<p class="stat-value">{props.value()}</p>
+		<article class="panel-card">
+			<h2 class="panel-title">{props.title}</h2>
+			{/** 統計值固定單行，超出時以省略號收斂，避免撐破卡片版面 */}
+			<p class="m-0 truncate text-[26px] font-bold">{props.value()}</p>
 			<Show when={props.hint}>
-				<p class="stat-hint" title={props.hint}>{props.hint}</p>
+				<p class="mb-0 mt-1.5 truncate text-xs text-muted" title={props.hint}>{props.hint}</p>
 			</Show>
 		</article>
 	);

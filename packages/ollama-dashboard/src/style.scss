@@ -1,0 +1,25 @@
+/* 瀏覽器控制項以暗色渲染，與面板底色一致 */
+:root
+{
+	color-scheme: dark;
+}
+
+/* --- 日誌格式徽章 (Kind Badge)：格式名由 row.kind 動態拼接，字面值無法被 Tailwind 掃描，
+ 故保留為元件類別；未列於此的格式回落至 markup 上的基礎色 --- */
+.kind-gin
+{
+	background: rgba(74, 222, 128, 0.15);
+	color: var(--color-ok);
+}
+
+.kind-llama
+{
+	background: rgba(167, 139, 250, 0.15);
+	color: var(--color-llama);
+}
+
+.kind-unsupported
+{
+	background: rgba(148, 163, 184, 0.15);
+	color: var(--color-muted);
+}

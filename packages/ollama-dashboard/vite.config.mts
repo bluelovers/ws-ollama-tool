@@ -1,8 +1,9 @@
 import { defineConfig } from 'vite';
+import tailwindcss from '@tailwindcss/vite';
 import solid from 'vite-plugin-solid';
 
 export default defineConfig({
-	plugins: [solid()],
+	plugins: [tailwindcss(), solid()],
 	server: {
 		/**
 		 * 允許讀取上層套件原始檔：前端以型別與 enum 引用 ../../lib/log-row

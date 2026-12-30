@@ -11,11 +11,16 @@
   },
   "dependencies": {
     "@logdna/tail-file": "^5.0.3",
+    "@solid-primitives/i18n": "^3.0.2",
+    "@tailwindcss/vite": "^4.3.5",
     "chart.js": "^4.4.0",
     "dayjs": "^1.11.23",
     "dayjs-tz-helper": "^1.0.8",
     "ollama-log-parser": "^1.0.0",
-    "solid-js": "^1.9.0"
+    "sass-embedded": "^2.3.0",
+    "solid-js": "^1.9.0",
+    "tailwindcss": "^4.3.5",
+    "ts-type": "^3.0.29"
   },
   "devDependencies": {
     "ndjson-readablestream": "^1.4.0",

@@ -1,0 +1,49 @@
+/**
+ * Tailwind 載入與 token 定義入口：須為 .css 副檔名——入口置於 .scss 時
+ * Tailwind 引擎不會介入，utility 與 @utility 皆不會生成
+ */
+@import "tailwindcss";
+
+/*
+ ============================================
+  設計權杖 (Design Tokens)
+ ============================================
+ */
+
+/**
+ * 色彩與字體 token：utility class（如 bg-surface、text-muted）
+ * 與 style.scss 的元件規則皆引用此處定義
+ */
+@theme
+{
+	--color-surface: #0f172a;
+	--color-panel: #1e293b;
+	--color-edge: #334155;
+	--color-ink: #e2e8f0;
+	--color-muted: #94a3b8;
+	--color-accent: #38bdf8;
+	--color-ok: #4ade80;
+	--color-warn: #fbbf24;
+	--color-llama: #a78bfa;
+	--font-sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+/* --- 面板外框 (Panel Frame)：統計卡片、圖表面板與日誌清單共用 --- */
+@utility panel-card
+{
+	background: var(--color-panel);
+	border: 1px solid var(--color-edge);
+	border-radius: 10px;
+	padding: 16px;
+}
+
+/* --- 面板標題 (Panel Title)：面板 h2 的統一排版 --- */
+@utility panel-title
+{
+	margin: 0 0 8px;
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--color-muted);
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+}

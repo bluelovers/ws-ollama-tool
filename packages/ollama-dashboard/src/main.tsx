@@ -1,5 +1,6 @@
 import { render } from 'solid-js/web';
 import App from './App';
-import './style.css';
+import './tailwind.css';
+import './style.scss';
 
 render(() => <App />, document.getElementById('root')!);

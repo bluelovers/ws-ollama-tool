@@ -42,15 +42,15 @@ export default function App()
 	);
 
 	return (
-		<div class="dashboard">
-			<header class="dashboard-header">
-				<h1>Ollama Dashboard</h1>
-				<span class={`connection ${state.connected ? 'is-live' : 'is-down'}`}>
+		<div class="mx-auto flex max-w-[1200px] flex-col gap-5 p-6">
+			<header class="flex items-center justify-between">
+				<h1 class="m-0 text-xl">Ollama Dashboard</h1>
+				<span class={`rounded-full px-2.5 py-1 text-xs uppercase ${state.connected ? 'bg-ok/15 text-ok' : 'bg-warn/15 text-warn'}`}>
 					{state.connected ? 'live' : 'reconnecting'}
 				</span>
 			</header>
 
-			<section class="stats">
+			<section class="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
 				<StatCard title="Events received" value={() => String(state.received)} />
 				<StatCard title="Requests" value={() => String(totalRequests())} />
 				<StatCard title="Cached tokens" value={() => String(state.cachedTokens)} />
@@ -61,7 +61,7 @@ export default function App()
 				/>
 			</section>
 
-			<section class="charts">
+			<section class="grid grid-cols-[repeat(auto-fit,minmax(320px,1fr))] gap-3">
 				<MetricChart
 					title="Prompt processing speed (tokens/s)"
 					type="line"
@@ -110,7 +110,7 @@ export default function App()
 				/>
 			</section>
 
-			<section class="lower">
+			<section>
 				<LogFeed rows={() => state.rows} />
 			</section>
 		</div>

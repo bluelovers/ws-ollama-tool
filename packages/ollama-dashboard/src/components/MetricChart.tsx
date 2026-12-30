@@ -86,9 +86,10 @@ export function MetricChart(props: IMetricChartProps)
 	};
 
 	return (
-		<article class="chart-panel">
-			<h2>{props.title}</h2>
-			<div class="chart-canvas">
+		<article class="panel-card">
+			<h2 class="panel-title">{props.title}</h2>
+			{/** Chart.js 的 responsive 繪圖需要具備高度的定位父層，否則 canvas 高度為 0 */}
+			<div class="relative h-[240px]">
 				<canvas ref={canvas} role="img" aria-label={`${props.title}. ${summary()}`} />
 			</div>
 		</article>
