@@ -5,6 +5,14 @@ import { globStream, Options } from 'fast-glob';
 import { __ROOT_WS_TEST } from '../../../../__root_ws';
 import { __TEST_CACHE, __TEST_TEMP } from '../__root';
 import { EnumOllamaLogKind, EnumOllamaLogLlamaPayloadKind, IOllamaLogLlamaRow, IOllamaLogRow } from '../../lib/log-row';
+import {
+	EnumOllamaLogGinMethod,
+	EnumOllamaLogGinPath,
+	EnumOllamaLogLlamaPrefix,
+	EnumOllamaLogParamsKey,
+	EnumOllamaLogSlogAttrKey,
+	EnumOllamaLogSlogLevel,
+} from '../../lib/log-values';
 import { ollamaLogLoader } from '../../lib/loader';
 
 /** 收集來源目錄 (Source Dir)：workspace 測試目錄下的 temp，*.log 所在處 */
@@ -39,27 +47,27 @@ interface ILogValueCache {
 	/** slog 結構化日誌 (Structured Log) 收集 */
 	slog: {
 		/** level 值集合，如 INFO */
-		levels: string[];
+		levels: EnumOllamaLogSlogLevel[];
 		/** attrs 的鍵 (Attr Key) 集合 */
-		attrKeys: string[];
+		attrKeys: EnumOllamaLogSlogAttrKey[];
 		/** source 來源位置 (Source) 集合，如 routes.go:2533 */
 		sources: string[];
 	};
 	/** GIN 存取日誌 (Access Log) 收集 */
 	gin: {
 		/** HTTP 方法 (Method) 集合 */
-		methods: string[];
+		methods: EnumOllamaLogGinMethod[];
 		/** 請求路徑 (Path) 集合 */
-		paths: string[];
+		paths: EnumOllamaLogGinPath[];
 		/** HTTP 狀態碼 (Status Code) 集合 */
 		statuses: string[];
 	};
 	/** llama.cpp 伺服器輸出 (Server Output) 收集 */
 	llama: {
 		/** 元件前綴 (Prefix) 集合 */
-		prefixes: string[];
+		prefixes: EnumOllamaLogLlamaPrefix[];
 		/** 負載型別 (Payload Kind) 集合 */
-		payloadKinds: string[];
+		payloadKinds: EnumOllamaLogLlamaPayloadKind[];
 		/** system_info 旗標群組 (Group) 集合，如 CPU */
 		groups: string[];
 		/** system_info 指令集旗標 (Flag) 名稱集合，如 AVX2 */
@@ -82,7 +90,7 @@ interface ILogValueCache {
 	/** 縮排數值參數 (Params) 收集 */
 	params: {
 		/** 參數鍵 (Param Key) 集合 */
-		keys: string[];
+		keys: EnumOllamaLogParamsKey[];
 	};
 }
 
@@ -370,21 +378,25 @@ async function main(): Promise<void>
 		? JSON.parse(readFileSync(__CACHE_FILE, 'utf8')) as Partial<ILogValueCache>
 		: undefined;
 
-	/** 組裝以 kind 為頂層分類的快取結構（既有值 ∪ 本次收集值） */
+	/**
+	 * 組裝以 kind 為頂層分類的快取結構（既有值 ∪ 本次收集值）；
+	 * 已有列舉的欄位於此邊界收窄為列舉型別——
+	 * 日誌出現未收錄值時，須先補上對應列舉成員再重新收集
+	 */
 	const cache: ILogValueCache = {
 		slog: {
-			levels: unionSorted(existing?.slog?.levels, levels),
-			attrKeys: unionSorted(existing?.slog?.attrKeys, attrKeys),
+			levels: unionSorted(existing?.slog?.levels, levels) as EnumOllamaLogSlogLevel[],
+			attrKeys: unionSorted(existing?.slog?.attrKeys, attrKeys) as EnumOllamaLogSlogAttrKey[],
 			sources: unionSorted(existing?.slog?.sources, sources),
 		},
 		gin: {
-			methods: unionSorted(existing?.gin?.methods, methods),
-			paths: unionSorted(existing?.gin?.paths, paths),
+			methods: unionSorted(existing?.gin?.methods, methods) as EnumOllamaLogGinMethod[],
+			paths: unionSorted(existing?.gin?.paths, paths) as EnumOllamaLogGinPath[],
 			statuses: unionSorted(existing?.gin?.statuses, statuses),
 		},
 		llama: {
-			prefixes: unionSorted(existing?.llama?.prefixes, prefixes),
-			payloadKinds: unionSorted(existing?.llama?.payloadKinds, payloadKinds),
+			prefixes: unionSorted(existing?.llama?.prefixes, prefixes) as EnumOllamaLogLlamaPrefix[],
+			payloadKinds: unionSorted(existing?.llama?.payloadKinds, payloadKinds) as EnumOllamaLogLlamaPayloadKind[],
 			groups: unionSorted(existing?.llama?.groups, groups),
 			flags: unionSorted(existing?.llama?.flags, flags),
 			kwargs: unionSorted(existing?.llama?.kwargs, kwargs),
@@ -396,7 +408,7 @@ async function main(): Promise<void>
 			deviceNames: unionSorted(existing?.llama?.deviceNames, deviceNames),
 		},
 		params: {
-			keys: unionSorted(existing?.params?.keys, paramKeys),
+			keys: unionSorted(existing?.params?.keys, paramKeys) as EnumOllamaLogParamsKey[],
 		},
 	};
 
