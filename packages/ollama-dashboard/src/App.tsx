@@ -1,9 +1,9 @@
 import { createMemo, onCleanup, onMount } from 'solid-js';
-import { CHART_SERIES_COLORS, createBarDataset, createLineDataset } from './chart-setup';
-import { summarizeRow } from './row-summary';
-import { connectOllamaStream } from './sse-client';
-import { formatTime } from './time-format';
-import { createDashboard } from './dashboard';
+import { CHART_SERIES_COLORS, createBarDataset, createLineDataset } from './charts/chart-setup';
+import { summarizeRow } from './utils/row-summary';
+import { connectOllamaStream } from './dashboard/sse-client';
+import { formatTime } from './utils/time-format';
+import { createDashboard } from './dashboard/dashboard';
 import { LogFeed } from './components/LogFeed';
 import { MetricChart } from './components/MetricChart';
 import { StatCard } from './components/StatCard';

@@ -1,7 +1,7 @@
 import { createEffect, onCleanup, onMount } from 'solid-js';
 import { Chart } from 'chart.js';
 import type { ChartData, ChartType } from 'chart.js';
-import '../chart-setup';
+import '../charts/chart-setup';
 
 /** 圖表面板 (Chart Panel) 型別：標題與資料以函式延遲求值以配合響應式更新 */
 export interface IMetricChartProps

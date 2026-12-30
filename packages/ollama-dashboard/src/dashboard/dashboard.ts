@@ -5,10 +5,10 @@ import {
 	IOllamaLogGinRow,
 	IOllamaLogLlamaRow,
 	IOllamaLogRow,
-} from '../../ollama-log-parser/lib/log-row';
-import type { IOllamaStreamEvent } from '../shared/protocol';
-import { parseLatencyMs } from './latency';
-import { formatTime } from './time-format';
+} from '../../../ollama-log-parser/lib/log-row';
+import type { IOllamaStreamEvent } from '../../shared/protocol';
+import { parseLatencyMs } from '../utils/latency';
+import { formatTime } from '../utils/time-format';
 
 /** 量測資料點 (Metric Point)：圖表單筆量測與其時間標籤 */
 export interface IMetricPoint

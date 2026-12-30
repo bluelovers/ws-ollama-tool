@@ -47,7 +47,7 @@ export const ollamaLogLoader = LoaderClass.create<IOllamaLogRow[], IOllamaLogRow
 		 */
 		if (!line.trim().length)
 		{
-			return undefined;
+			return undefined as any;
 		}
 
 		/**
@@ -55,7 +55,7 @@ export const ollamaLogLoader = LoaderClass.create<IOllamaLogRow[], IOllamaLogRow
 		 * 使整塊僅表頭一列進入輸出；無表頭可依的孤行續行放行，保留為獨立 params 列
 		 */
 		const params = parseOllamaLogParams(line);
-		const current = runtime.current;
+		const current = runtime!.current;
 
 		if (params && current?.supported && current.kind === EnumOllamaLogKind.LLAMA)
 		{
@@ -65,7 +65,7 @@ export const ollamaLogLoader = LoaderClass.create<IOllamaLogRow[], IOllamaLogRow
 			{
 				Object.assign(payload.params, params);
 				current.raw += `\n${line}`;
-				return undefined;
+				return undefined as any;
 			}
 		}
 
@@ -74,7 +74,7 @@ export const ollamaLogLoader = LoaderClass.create<IOllamaLogRow[], IOllamaLogRow
 		 * 既閉合前一個區塊、也供後續續行併入
 		 */
 		const row = parseOllamaLogLine(line);
-		runtime.current = row;
+		runtime!.current = row;
 		return row;
 	},
 
