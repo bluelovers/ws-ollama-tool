@@ -1,4 +1,4 @@
-import { createStore } from 'solid-js/store';
+import { createStore } from 'solid-js';
 import {
 	EnumOllamaLogKind,
 	EnumOllamaLogLlamaPayloadKind,
@@ -106,7 +106,10 @@ export function createDashboard()
 	 */
 	function setConnected(connected: boolean): void
 	{
-		setState('connected', connected);
+		setState((draft) =>
+		{
+			draft.connected = connected;
+		});
 	}
 
 	/**
@@ -118,10 +121,16 @@ export function createDashboard()
 	 */
 	function ingest(event: IOllamaStreamEvent): void
 	{
-		setState('received', (count) => count + 1);
+		setState((draft) =>
+		{
+			draft.received += 1;
+		});
 		const { row } = event;
 
-		setState('latest', { at: event.at, row });
+		setState((draft) =>
+		{
+			draft.latest = { at: event.at, row };
+		});
 
 		switch (row.kind)
 		{
@@ -136,7 +145,10 @@ export function createDashboard()
 				break;
 		}
 
-		setState('rows', (rows) => [row, ...rows].slice(0, __LOG_LIST_LIMIT));
+		setState((draft) =>
+		{
+			draft.rows = [row, ...draft.rows].slice(0, __LOG_LIST_LIMIT);
+		});
 	}
 
 	/**
@@ -147,16 +159,23 @@ export function createDashboard()
 	 */
 	function ingestGin(row: IOllamaLogGinRow, at: number): void
 	{
-		setState('statusCounts', String(row.status), (count) => (count ?? 0) + 1);
+		setState((draft) =>
+		{
+			const key = String(row.status);
+			draft.statusCounts[key] = (draft.statusCounts[key] ?? 0) + 1;
+		});
 
 		const latencyMs = parseLatencyMs(row.latency);
 		/** 延遲格式無法解析時略過該點，避免以 0 值誤導圖表 */
 		if (latencyMs !== null)
 		{
-			setState('latencies', (points) => appendBounded(points, {
-				label: formatTime(at),
-				value: latencyMs,
-			}, __METRIC_SERIES_LIMIT));
+			setState((draft) =>
+			{
+				draft.latencies = appendBounded(draft.latencies, {
+					label: formatTime(at),
+					value: latencyMs,
+				}, __METRIC_SERIES_LIMIT);
+			});
 		}
 	}
 
@@ -173,13 +192,19 @@ export function createDashboard()
 		switch (payload?.kind)
 		{
 			case EnumOllamaLogLlamaPayloadKind.PROMPT_PROCESSING:
-				setState('tokenRates', (points) => appendBounded(points, {
-					label: formatTime(at),
-					value: payload.tokensPerSecond,
-				}, __METRIC_SERIES_LIMIT));
+				setState((draft) =>
+				{
+					draft.tokenRates = appendBounded(draft.tokenRates, {
+						label: formatTime(at),
+						value: payload.tokensPerSecond,
+					}, __METRIC_SERIES_LIMIT);
+				});
 				break;
 			case EnumOllamaLogLlamaPayloadKind.CACHED_TOKENS:
-				setState('cachedTokens', (total) => total + payload.cachedTokens);
+				setState((draft) =>
+				{
+					draft.cachedTokens += payload.cachedTokens;
+				});
 				break;
 			default:
 				/** 其餘負載 (Payload) 尚無效能圖表需求 */

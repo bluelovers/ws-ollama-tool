@@ -1,4 +1,4 @@
-import { createMemo, onCleanup, onMount } from 'solid-js';
+import { createMemo, onSettled } from 'solid-js';
 import { EnumLocale, setLocale, t } from './i18n';
 import { CHART_SERIES_COLORS, createBarDataset, createLineDataset } from './charts/chart-setup';
 import { summarizeRow } from './utils/row-summary';
@@ -20,14 +20,13 @@ export default function App()
 	const dashboard = createDashboard();
 	const { state } = dashboard;
 
-	onMount(() =>
+	onSettled(() =>
 	{
-		const disconnect = connectOllamaStream({
+		return connectOllamaStream({
 			onEvent: dashboard.ingest,
 			onOpen: () => dashboard.setConnected(true),
 			onError: () => dashboard.setConnected(false),
 		});
-		onCleanup(disconnect);
 	});
 
 	/** 狀態碼分項 (Status Entries)：單一求值點，供图表標籤與數值共用排序結果 */

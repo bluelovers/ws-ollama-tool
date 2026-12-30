@@ -1,4 +1,4 @@
-import { createEffect, onCleanup, onMount } from 'solid-js';
+import { createEffect, onSettled } from 'solid-js';
 import { Chart } from 'chart.js';
 import type { ChartData, ChartType } from 'chart.js';
 import '../charts/chart-setup';
@@ -24,7 +24,7 @@ export function MetricChart(props: IMetricChartProps)
 	let canvas!: HTMLCanvasElement;
 	let chart: Chart | undefined;
 
-	onMount(() =>
+	onSettled(() =>
 	{
 		chart = new Chart(canvas, {
 			type: props.type,
@@ -45,24 +45,26 @@ export function MetricChart(props: IMetricChartProps)
 				},
 			},
 		});
-	});
 
-	createEffect(() =>
-	{
-		const data = props.data();
-		/** 首輪效應可能早於圖表建立，此時初始資料已由建構參數帶入 */
-		if (!chart)
+		return () =>
 		{
-			return;
-		}
-		chart.data = data;
-		chart.update();
+			chart?.destroy();
+		};
 	});
 
-	onCleanup(() =>
-	{
-		chart?.destroy();
-	});
+	createEffect(
+		() => props.data(),
+		(data) =>
+		{
+			/** 首輪效應可能早於圖表建立，此時初始資料已由建構參數帶入 */
+			if (!chart)
+			{
+				return;
+			}
+			chart.data = data;
+			chart.update();
+		},
+	);
 
 	/**
 	 * 資料摘要 (Data Summary)：供 canvas 的替代文字 (Alternative Text) 呈現圖表資料，

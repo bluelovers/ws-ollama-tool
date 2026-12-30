@@ -1,4 +1,4 @@
-import { render } from 'solid-js/web';
+import { render } from '@solidjs/web';
 import App from './App';
 import './styles/tailwind.css';
 import './styles/style.scss';
