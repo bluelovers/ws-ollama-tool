@@ -295,3 +295,56 @@ export enum EnumOllamaLogParamsKey
 	/** XTC 閾值 */
 	XTC_THRESHOLD = 'xtc_threshold',
 }
+
+/** system_info 的旗標群組 (System Info Group)：旗標所屬後端，如 CUDA */
+export enum EnumOllamaLogSystemInfoGroup
+{
+	/** CUDA 後端的旗標群組 */
+	CUDA = 'CUDA',
+}
+
+/** system_info 的指令集與後端旗標 (System Info Flag)，如 AVX2 */
+export enum EnumOllamaLogSystemInfoFlag
+{
+	ARCHS = 'ARCHS',
+	/** 進階向量擴充指令集 */
+	AVX = 'AVX',
+	/** 進階向量擴充 2 指令集 */
+	AVX2 = 'AVX2',
+	/** 位元操作指令集 2 */
+	BMI2 = 'BMI2',
+	/** FP16 轉換指令集 */
+	F16C = 'F16C',
+	/** FlashAttention 量化支援 */
+	FA_QUANTS = 'FA_QUANTS',
+	/** 融合乘加指令集 */
+	FMA = 'FMA',
+	/** llamafile 內建 CPU 後端 */
+	LLAMAFILE = 'LLAMAFILE',
+	/** OpenMP 平行處理 */
+	OPENMP = 'OPENMP',
+	/** 權重重打包支援 */
+	REPACK = 'REPACK',
+	/** 串流 SIMD 擴充第三版指令集 */
+	SSE3 = 'SSE3',
+	/** 強化 SSE3 指令集 */
+	SSSE3 = 'SSSE3',
+	/** GGML 計算圖執行支援 */
+	USE_GRAPHS = 'USE_GRAPHS',
+}
+
+/** template 的 kwarg 名稱 (Template Kwarg)：模板對該參數的支援狀態來源 */
+export enum EnumOllamaLogTemplateKwarg
+{
+	/** 是否保留推理內容 (Reasoning) 的 kwarg */
+	PRESERVE_REASONING = 'preserve_reasoning',
+}
+
+/** device_info 的裝置識別 (Device Id)：裝置清單中的欄位名稱 */
+export enum EnumOllamaLogDeviceId
+{
+	/** 中央處理器 */
+	CPU = 'CPU',
+	/** 第 0 號 CUDA 裝置 */
+	CUDA0 = 'CUDA0',
+}

@@ -6,12 +6,16 @@ import { __ROOT_WS_TEST } from '../../../../__root_ws';
 import { __TEST_CACHE, __TEST_TEMP } from '../__root';
 import { EnumOllamaLogKind, EnumOllamaLogLlamaPayloadKind, IOllamaLogLlamaRow, IOllamaLogRow } from '../../lib/log-row';
 import {
+	EnumOllamaLogDeviceId,
 	EnumOllamaLogGinMethod,
 	EnumOllamaLogGinPath,
 	EnumOllamaLogLlamaPrefix,
 	EnumOllamaLogParamsKey,
 	EnumOllamaLogSlogAttrKey,
 	EnumOllamaLogSlogLevel,
+	EnumOllamaLogSystemInfoFlag,
+	EnumOllamaLogSystemInfoGroup,
+	EnumOllamaLogTemplateKwarg,
 } from '../../lib/log-values';
 import { ollamaLogLoader } from '../../lib/loader';
 
@@ -68,12 +72,12 @@ interface ILogValueCache {
 		prefixes: EnumOllamaLogLlamaPrefix[];
 		/** 負載型別 (Payload Kind) 集合 */
 		payloadKinds: EnumOllamaLogLlamaPayloadKind[];
-		/** system_info 旗標群組 (Group) 集合，如 CPU */
-		groups: string[];
-		/** system_info 指令集旗標 (Flag) 名稱集合，如 AVX2 */
-		flags: string[];
+		/** system_info 旗標群組 (Group) 集合，如 CUDA */
+		groups: EnumOllamaLogSystemInfoGroup[];
+		/** system_info 指令集與後端旗標 (Flag) 名稱集合，如 AVX2 */
+		flags: EnumOllamaLogSystemInfoFlag[];
 		/** template kwarg 名稱集合，如 preserve_reasoning */
-		kwargs: string[];
+		kwargs: EnumOllamaLogTemplateKwarg[];
 		/** 建置雜湊 (Commit Hash) 集合 */
 		commits: string[];
 		/** 編譯器 (Compiler) 集合，如 Clang 18.1.8 */
@@ -83,7 +87,7 @@ interface ILogValueCache {
 		/** 監聽位址 (Url) 集合：不紀錄——埠號為隨機開啟的臨時埠 (Ephemeral Port)，每次執行皆不同，收錄僅產生雜訊、不具斷言意義 */
 		// urls: string[];
 		/** 裝置識別 (Device Id) 集合，如 CPU / CUDA0 */
-		deviceIds: string[];
+		deviceIds: EnumOllamaLogDeviceId[];
 		/** 裝置名稱 (Device Name) 集合 */
 		deviceNames: string[];
 	};
@@ -398,14 +402,14 @@ async function main(): Promise<void>
 		llama: {
 			prefixes: unionSorted(existing?.llama?.prefixes, prefixes) as EnumOllamaLogLlamaPrefix[],
 			payloadKinds: unionSorted(existing?.llama?.payloadKinds, payloadKinds) as EnumOllamaLogLlamaPayloadKind[],
-			groups: unionSorted(existing?.llama?.groups, groups),
-			flags: unionSorted(existing?.llama?.flags, flags),
-			kwargs: unionSorted(existing?.llama?.kwargs, kwargs),
+			groups: unionSorted(existing?.llama?.groups, groups) as EnumOllamaLogSystemInfoGroup[],
+			flags: unionSorted(existing?.llama?.flags, flags) as EnumOllamaLogSystemInfoFlag[],
+			kwargs: unionSorted(existing?.llama?.kwargs, kwargs) as EnumOllamaLogTemplateKwarg[],
 			commits: unionSorted(existing?.llama?.commits, commits),
 			compilers: unionSorted(existing?.llama?.compilers, compilers),
 			platforms: unionSorted(existing?.llama?.platforms, platforms),
 			// urls: unionSorted(existing?.llama?.urls, urls),
-			deviceIds: unionSorted(existing?.llama?.deviceIds, deviceIds),
+			deviceIds: unionSorted(existing?.llama?.deviceIds, deviceIds) as EnumOllamaLogDeviceId[],
 			deviceNames: unionSorted(existing?.llama?.deviceNames, deviceNames),
 		},
 		params: {
