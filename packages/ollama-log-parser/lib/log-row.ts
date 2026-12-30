@@ -319,7 +319,7 @@ export interface IOllamaLogLlamaSlotsIdlePayload
 }
 
 /** 參數鍵值 (Params Map)：已知參數鍵具屬性提示，未收錄鍵以開放索引表示 */
-export type IOllamaLogParamsMap = Partial<Record<EnumOllamaLogParamsKey, number>> & Record<string, number>;
+export type IOllamaLogParamsMap = Partial<Record<EnumOllamaLogParamsKey, number>> & Record<string & {}, number>;
 
 /** sampler 參數區塊表頭 (Sampler Params)：僅表頭列，參數由後續續行併入 */
 export interface IOllamaLogLlamaSamplerParamsPayload

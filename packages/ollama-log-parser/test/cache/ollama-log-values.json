@@ -45,6 +45,37 @@
 			"total_vram",
 			"type",
 			"wait"
+		],
+		"sources": [
+			"images.go:1039",
+			"images.go:1048",
+			"images.go:431",
+			"llama_server.go:1237",
+			"llama_server.go:130",
+			"llama_server.go:1490",
+			"llama_server.go:1545",
+			"llama_server.go:1557",
+			"llama_server.go:1817",
+			"llama_server.go:580",
+			"llama_server.go:831",
+			"model_recommendations.go:177",
+			"qwen35.go:118",
+			"qwen3coder.go:98",
+			"routes.go:2533",
+			"routes.go:2535",
+			"routes.go:2593",
+			"routes.go:2649",
+			"runner.go:364",
+			"runner.go:405",
+			"runner.go:522",
+			"runner.go:584",
+			"runner.go:60",
+			"sched.go:1204",
+			"sched.go:676",
+			"sched.go:683",
+			"sched.go:803",
+			"server.go:108",
+			"types.go:32"
 		]
 	},
 	"gin": {
@@ -70,6 +101,11 @@
 			"/slots",
 			"/v1/chat/completions",
 			"/v1/models"
+		],
+		"statuses": [
+			"200",
+			"404",
+			"500"
 		]
 	},
 	"llama": {
@@ -134,6 +170,75 @@
 			"srv update_promp",
 			"srv update_slots",
 			"warmup"
+		],
+		"payloadKinds": [
+			"buildInfo",
+			"cachedTokens",
+			"chatTemplate",
+			"deviceInfo",
+			"graphRealloc",
+			"indexerKvCache",
+			"listening",
+			"modelLoaded",
+			"promptProcessing",
+			"samplerParams",
+			"slotsIdle",
+			"systemInfo",
+			"templateKwarg",
+			"verbosity"
+		],
+		"groups": [
+			"CUDA"
+		],
+		"flags": [
+			"ARCHS",
+			"AVX",
+			"AVX2",
+			"BMI2",
+			"F16C",
+			"FA_QUANTS",
+			"FMA",
+			"LLAMAFILE",
+			"OPENMP",
+			"REPACK",
+			"SSE3",
+			"SSSE3",
+			"USE_GRAPHS"
+		],
+		"kwargs": [
+			"preserve_reasoning"
+		],
+		"commits": [
+			"22089e2be",
+			"868803eb5"
+		],
+		"compilers": [
+			"Clang 18.1.8"
+		],
+		"platforms": [
+			"Windows AMD64"
+		],
+		"urls": [
+			"http://localhost:50063",
+			"http://localhost:50462",
+			"http://localhost:51088",
+			"http://localhost:52346",
+			"http://localhost:54232",
+			"http://localhost:56277",
+			"http://localhost:61070",
+			"http://localhost:62279",
+			"http://localhost:63957",
+			"http://localhost:64405",
+			"http://localhost:64467",
+			"http://localhost:64497"
+		],
+		"deviceIds": [
+			"CPU",
+			"CUDA0"
+		],
+		"deviceNames": [
+			"AMD Ryzen 9 6900HX with Radeon Graphics",
+			"NVIDIA GeForce RTX 3080 Ti Laptop GPU"
 		]
 	},
 	"params": {

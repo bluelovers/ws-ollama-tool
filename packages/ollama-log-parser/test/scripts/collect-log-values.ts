@@ -42,6 +42,8 @@ interface ILogValueCache {
 		levels: string[];
 		/** attrs 的鍵 (Attr Key) 集合 */
 		attrKeys: string[];
+		/** source 來源位置 (Source) 集合，如 routes.go:2533 */
+		sources: string[];
 	};
 	/** GIN 存取日誌 (Access Log) 收集 */
 	gin: {
@@ -49,11 +51,33 @@ interface ILogValueCache {
 		methods: string[];
 		/** 請求路徑 (Path) 集合 */
 		paths: string[];
+		/** HTTP 狀態碼 (Status Code) 集合 */
+		statuses: string[];
 	};
 	/** llama.cpp 伺服器輸出 (Server Output) 收集 */
 	llama: {
 		/** 元件前綴 (Prefix) 集合 */
 		prefixes: string[];
+		/** 負載型別 (Payload Kind) 集合 */
+		payloadKinds: string[];
+		/** system_info 旗標群組 (Group) 集合，如 CPU */
+		groups: string[];
+		/** system_info 指令集旗標 (Flag) 名稱集合，如 AVX2 */
+		flags: string[];
+		/** template kwarg 名稱集合，如 preserve_reasoning */
+		kwargs: string[];
+		/** 建置雜湊 (Commit Hash) 集合 */
+		commits: string[];
+		/** 編譯器 (Compiler) 集合，如 Clang 18.1.8 */
+		compilers: string[];
+		/** 目標平台 (Platform) 集合，如 Windows AMD64 */
+		platforms: string[];
+		/** 監聽位址 (Url) 集合 */
+		urls: string[];
+		/** 裝置識別 (Device Id) 集合，如 CPU / CUDA0 */
+		deviceIds: string[];
+		/** 裝置名稱 (Device Name) 集合 */
+		deviceNames: string[];
 	};
 	/** 縮排數值參數 (Params) 收集 */
 	params: {
@@ -151,13 +175,28 @@ async function main(): Promise<void>
 	/** 各 kind 獨立的暫存集合：收集時依格式分類填入，不互相混雜 */
 	const levels = new Set<string>();
 	const attrKeys = new Set<string>();
+	const sources = new Set<string>();
 	const methods = new Set<string>();
 	const paths = new Set<string>();
+	const statuses = new Set<string>();
 	const prefixes = new Set<string>();
+	const payloadKinds = new Set<string>();
+	const groups = new Set<string>();
+	const flags = new Set<string>();
+	const kwargs = new Set<string>();
+	const commits = new Set<string>();
+	const compilers = new Set<string>();
+	const platforms = new Set<string>();
+	const urls = new Set<string>();
+	const deviceIds = new Set<string>();
+	const deviceNames = new Set<string>();
 	const paramKeys = new Set<string>();
 
-	/** sampler params 表頭列：負載參數由續行延遲併入，留存參照供串流結束後收集 */
-	const samplerHeaders: IOllamaLogLlamaRow[] = [];
+	/**
+	 * 續行延遲併入的表頭列：sampler params 參數與 device_info 裝置
+	 * 於表頭列產出後才由續行補齊，留存參照供串流結束後收集
+	 */
+	const deferredPayloads: IOllamaLogLlamaRow[] = [];
 
 	/** 未知格式別 (Unknown Kind) 暫存：收集期間留存，結束後統一回報 */
 	const unknownKinds = new Set<EnumOllamaLogKind>();
@@ -196,6 +235,7 @@ async function main(): Promise<void>
 				case EnumOllamaLogKind.SLOG:
 				{
 					levels.add(row.level);
+					sources.add(row.source);
 					for (const key of Object.keys(row.attrs))
 					{
 						attrKeys.add(key);
@@ -206,16 +246,64 @@ async function main(): Promise<void>
 				{
 					methods.add(row.method);
 					paths.add(row.path);
+					statuses.add(String(row.status));
 					break;
 				}
 				case EnumOllamaLogKind.LLAMA:
 				{
 					prefixes.add(row.component.prefix);
 
-					/** sampler params 表頭：負載的參數於續行併入後才齊全，留存參照 */
-					if (row.payload?.kind === EnumOllamaLogLlamaPayloadKind.SAMPLER_PARAMS)
+					const payload = row.payload;
+
+					/** 負載型別於列產出即已確定，可與分類同輪收集 */
+					if (payload)
 					{
-						samplerHeaders.push(row);
+						payloadKinds.add(payload.kind);
+
+						switch (payload.kind)
+						{
+							case EnumOllamaLogLlamaPayloadKind.SYSTEM_INFO:
+							{
+								if (payload.group)
+								{
+									groups.add(payload.group);
+								}
+
+								for (const flag of Object.keys(payload.flags))
+								{
+									flags.add(flag);
+								}
+								break;
+							}
+							case EnumOllamaLogLlamaPayloadKind.TEMPLATE_KWARG:
+							{
+								kwargs.add(payload.kwarg);
+								break;
+							}
+							case EnumOllamaLogLlamaPayloadKind.BUILD_INFO:
+							{
+								commits.add(payload.commit);
+								compilers.add(payload.compiler);
+								platforms.add(payload.platform);
+								break;
+							}
+							case EnumOllamaLogLlamaPayloadKind.LISTENING:
+							{
+								urls.add(payload.url);
+								break;
+							}
+							default:
+							{
+								break;
+							}
+						}
+					}
+
+					/** 參數與裝置由續行延遲併入，留存表頭列供串流結束後收集 */
+					if (payload?.kind === EnumOllamaLogLlamaPayloadKind.SAMPLER_PARAMS
+						|| payload?.kind === EnumOllamaLogLlamaPayloadKind.DEVICE_INFO)
+					{
+						deferredPayloads.push(row);
 					}
 					break;
 				}
@@ -250,17 +338,26 @@ async function main(): Promise<void>
 	}
 
 	/**
-	 * 表頭負載的參數由續行延遲併入，串流結束後才齊全，
-	 * 故參數鍵自留存的表頭列統一收集
+	 * 表頭負載的參數與裝置由續行延遲併入，串流結束後才齊全，
+	 * 故自留存的表頭列統一收集
 	 */
-	for (const header of samplerHeaders)
+	for (const header of deferredPayloads)
 	{
 		const payload = header.payload;
+
 		if (payload?.kind === EnumOllamaLogLlamaPayloadKind.SAMPLER_PARAMS)
 		{
 			for (const key of Object.keys(payload.params))
 			{
 				paramKeys.add(key);
+			}
+		}
+		else if (payload?.kind === EnumOllamaLogLlamaPayloadKind.DEVICE_INFO)
+		{
+			for (const device of payload.devices)
+			{
+				deviceIds.add(device.id);
+				deviceNames.add(device.name);
 			}
 		}
 	}
@@ -278,13 +375,25 @@ async function main(): Promise<void>
 		slog: {
 			levels: unionSorted(existing?.slog?.levels, levels),
 			attrKeys: unionSorted(existing?.slog?.attrKeys, attrKeys),
+			sources: unionSorted(existing?.slog?.sources, sources),
 		},
 		gin: {
 			methods: unionSorted(existing?.gin?.methods, methods),
 			paths: unionSorted(existing?.gin?.paths, paths),
+			statuses: unionSorted(existing?.gin?.statuses, statuses),
 		},
 		llama: {
 			prefixes: unionSorted(existing?.llama?.prefixes, prefixes),
+			payloadKinds: unionSorted(existing?.llama?.payloadKinds, payloadKinds),
+			groups: unionSorted(existing?.llama?.groups, groups),
+			flags: unionSorted(existing?.llama?.flags, flags),
+			kwargs: unionSorted(existing?.llama?.kwargs, kwargs),
+			commits: unionSorted(existing?.llama?.commits, commits),
+			compilers: unionSorted(existing?.llama?.compilers, compilers),
+			platforms: unionSorted(existing?.llama?.platforms, platforms),
+			urls: unionSorted(existing?.llama?.urls, urls),
+			deviceIds: unionSorted(existing?.llama?.deviceIds, deviceIds),
+			deviceNames: unionSorted(existing?.llama?.deviceNames, deviceNames),
 		},
 		params: {
 			keys: unionSorted(existing?.params?.keys, paramKeys),
@@ -314,9 +423,10 @@ async function main(): Promise<void>
 	console.log(`cache written: ${__CACHE_FILE}`);
 	console.log(`samples written: ${__SAMPLE_DIR} (${Object.entries(sampleState.rows).map(([kind, rows]) => `${kind}=${rows.length}`).join(', ')})`);
 	console.log(`sample counts: ${Object.entries(sampleState.counts).map(([kind, count]) => `${kind}=${count}`).join(', ')}`);
-	console.log(`slog: ${cache.slog.levels.length} levels, ${cache.slog.attrKeys.length} attrKeys`);
-	console.log(`gin: ${cache.gin.methods.length} methods, ${cache.gin.paths.length} paths`);
-	console.log(`llama: ${cache.llama.prefixes.length} prefixes`);
+	console.log(`slog: ${cache.slog.levels.length} levels, ${cache.slog.attrKeys.length} attrKeys, ${cache.slog.sources.length} sources`);
+	console.log(`gin: ${cache.gin.methods.length} methods, ${cache.gin.paths.length} paths, ${cache.gin.statuses.length} statuses`);
+	console.log(`llama: ${cache.llama.prefixes.length} prefixes, ${cache.llama.payloadKinds.length} payloadKinds`);
+	console.log(`llama payload: ${cache.llama.groups.length} groups, ${cache.llama.flags.length} flags, ${cache.llama.kwargs.length} kwargs, ${cache.llama.deviceIds.length} deviceIds, ${cache.llama.deviceNames.length} deviceNames, ${cache.llama.commits.length} commits, ${cache.llama.compilers.length} compilers, ${cache.llama.platforms.length} platforms, ${cache.llama.urls.length} urls`);
 	console.log(`params: ${cache.params.keys.length} keys`);
 }
 
