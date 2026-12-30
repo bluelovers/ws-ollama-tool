@@ -114,4 +114,16 @@ describe('ollamaLogLoader', () =>
 			'已支援列的 kind 必為已知格式別',
 		);
 	});
+
+	test('async 串流載入與 sync 載入結果一致', async (t: test.TestContext) =>
+	{
+		/** 串流逐列產出與 loadSync 最終結果應一致：續行併入不因載入模式而異 */
+		const streamed: IOllamaLogRow[] = [];
+		for await (const row of ollamaLogLoader.loadStream(__SERVER_LOG) as any as AsyncGenerator<IOllamaLogRow>)
+		{
+			streamed.push(row);
+		}
+
+		t.assert.deepStrictEqual(streamed, rows);
+	});
 });

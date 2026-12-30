@@ -1,33 +1,29 @@
+//@noUnusedParameters:false
+
 import { LoaderClass } from '@novel-segment/dict-loader-core';
 import {
 	EnumOllamaLogKind,
 	EnumOllamaLogLlamaPayloadKind,
-	IOllamaLogLlamaRow,
 	IOllamaLogRow,
 } from './log-row';
 import { parseOllamaLogLine, parseOllamaLogParams } from './parse-log-line';
 
-/**
- * sampler params 區塊的待併列表頭 (Pending Header)
- *
- * 續行以參照併入此列：payload.params 補上數值、raw 補上續行原文，
- * 整塊僅表頭一列進入輸出；置於模組層級是因載入 API 逐列推進、
- * 續行必在表頭之後抵達
- */
-let pendingSamplerParamsRow: IOllamaLogLlamaRow | undefined;
+/** 分析執行期狀態 (Runtime State)：記錄目前所屬列，供續行判斷與併入 */
+type IAnalyzeRuntime = {
+	current?: IOllamaLogRow,
+};
 
 /**
  * Ollama 日誌載入器 (Log Loader)
  *
- * 逐行過濾空白後解析為日誌列 (Log Row)：
- * 已支援格式取得結構化欄位，其餘保留原始行並標記尚未支援；
- * sampler params 區塊的續行併入表頭列後丟棄，使區塊成為單一列
+ * 逐行解析為日誌列 (Log Row)：sampler params 區塊的續行併入目前的表頭列後
+ * 回傳 undefined，整塊僅表頭一列進入輸出；
+ * 續行狀態以 runtime 承載（同一次載入同一實例），不使用模組層全域變數
  */
-export const ollamaLogLoader = new LoaderClass<IOllamaLogRow[], IOllamaLogRow>({
+export const ollamaLogLoader = LoaderClass.create<IOllamaLogRow[], IOllamaLogRow, IAnalyzeRuntime>({
+
 	/**
-	 * 丟棄空白行；sampler params 續行併入待併列表頭後丟棄——
-	 * 併入在此進行是因 filter 必經每一原始列，與 parseLine 的呼叫順序無關；
-	 * 無表頭可依的孤行續行放行，保留為獨立的 params 列
+	 * 丟棄空白行：空白不承載日誌內容，避免產生無意義的尚未支援列
 	 */
 	filter(line: string)
 	{
@@ -36,42 +32,50 @@ export const ollamaLogLoader = new LoaderClass<IOllamaLogRow[], IOllamaLogRow>({
 			return undefined;
 		}
 
-		const pending = pendingSamplerParamsRow;
-		const params = parseOllamaLogParams(line);
+		return line;
+	},
 
-		if (pending && params)
+	/**
+	 * 解析單行，回傳可辨識支援狀態的日誌列；
+	 * 目前列記錄於 runtime，供同一次載入的後續續行併入
+	 */
+	parseLine(line, oldFn, self, runtime)
+	{
+		/**
+		 * 空白行不建立新群組：丟棄且不動目前列，
+		 * 避免空白中斷進行中的 sampler params 區塊
+		 */
+		if (!line.trim().length)
 		{
-			const payload = pending.payload;
+			return undefined;
+		}
 
-			/** 併入已產出的表頭列：消費者於全部讀畢後即見完整內容 */
+		/**
+		 * 續行：併入目前的 sampler params 表頭列後回傳 undefined，
+		 * 使整塊僅表頭一列進入輸出；無表頭可依的孤行續行放行，保留為獨立 params 列
+		 */
+		const params = parseOllamaLogParams(line);
+		const current = runtime.current;
+
+		if (params && current?.supported && current.kind === EnumOllamaLogKind.LLAMA)
+		{
+			const payload = current.payload;
+
 			if (payload?.kind === EnumOllamaLogLlamaPayloadKind.SAMPLER_PARAMS)
 			{
 				Object.assign(payload.params, params);
-				pending.raw += `\n${line}`;
+				current.raw += `\n${line}`;
 				return undefined;
 			}
 		}
 
-		return line;
-	},
-	/**
-	 * 解析單行，回傳可辨識支援狀態的日誌列；
-	 * 並追蹤 sampler params 表頭：表頭建立待併列參照，
-	 * 續行與空白不中斷區塊，其餘列閉合區塊
-	 */
-	parseLine(input: string)
-	{
-		const row = parseOllamaLogLine(input);
-
-		if (row.supported && row.kind === EnumOllamaLogKind.LLAMA && row.payload?.kind === EnumOllamaLogLlamaPayloadKind.SAMPLER_PARAMS)
-		{
-			pendingSamplerParamsRow = row;
-		}
-		else if (row.kind !== EnumOllamaLogKind.PARAMS && input.trim().length)
-		{
-			pendingSamplerParamsRow = undefined;
-		}
-
+		/**
+		 * 非續行（或孤行續行）：解析並記錄為目前列，
+		 * 既閉合前一個區塊、也供後續續行併入
+		 */
+		const row = parseOllamaLogLine(line);
+		runtime.current = row;
 		return row;
 	},
+
 });
