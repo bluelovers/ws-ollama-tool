@@ -9,6 +9,7 @@ import {
 import type { IOllamaStreamEvent } from '../../shared/protocol';
 import { parseLatencyMs } from '../utils/latency';
 import { formatTime } from '../utils/time-format';
+import { accumulateInsights, createEmptyInsights, type ILogInsights } from './insights';
 
 /** 量測資料點 (Metric Point)：圖表單筆量測與其時間標籤 */
 export interface IMetricPoint
@@ -47,6 +48,8 @@ export interface IDashboardState
 	rows: IOllamaLogRow[];
 	/** 最新日誌 (Latest Log)：最近一列日誌與其接收時間 */
 	latest?: ILatestLogEntry;
+	/** 日誌洞察 (Log Insights)：由日誌列累積的結構化統計 */
+	insights: ILogInsights;
 }
 
 /** 圖表序列上限 (Series Limit)：僅保留最近量測，避免長跑程序的記憶體持續成長 */
@@ -70,6 +73,7 @@ function createInitialState(): IDashboardState
 		latencies: [],
 		statusCounts: {},
 		rows: [],
+		insights: createEmptyInsights(),
 	};
 }
 
@@ -148,6 +152,7 @@ export function createDashboard()
 		setState((draft) =>
 		{
 			draft.rows = [row, ...draft.rows].slice(0, __LOG_LIST_LIMIT);
+			accumulateInsights(draft.insights, row);
 		});
 	}
 

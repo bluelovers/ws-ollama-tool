@@ -1,5 +1,6 @@
-import { For, Show } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
 import type { IOllamaLogRow } from 'ollama-log-parser/lib/log-row';
+import { EnumOllamaLogKind } from 'ollama-log-parser/lib/log-row';
 import { t } from '../i18n';
 
 /** 最近日誌清單 (Log Feed) 型別 */
@@ -9,22 +10,87 @@ export interface ILogFeedProps
 	rows: () => IOllamaLogRow[];
 }
 
+/** 日誌格式 (Log Kind)：篩選選項的值型別，空字串代表全部格式 */
+type IKindFilter = '' | EnumOllamaLogKind;
+
 /**
- * 最近日誌清單 (Log Feed)：顯示原始日誌列與其格式 (Kind)
+ * 最近日誌清單 (Log Feed)：顯示原始日誌列與其格式 (Kind)，
+ * 並提供文字篩選、格式篩選與追蹤（自動捲回頂端）控制
  *
  * @param props - 清單屬性 (Feed Props)
  */
 export function LogFeed(props: ILogFeedProps)
 {
+	/** 文字篩選 (Text Filter)：比對原始日誌列，不分大小寫 */
+	const [filter, setFilter] = createSignal('');
+	/** 格式篩選 (Kind Filter)：空字串代表全部格式 */
+	const [kind, setKind] = createSignal<IKindFilter>('');
+	/** 追蹤 (Follow)：開啟時新列抵達即捲回清單頂端 */
+	const [follow, setFollow] = createSignal(true);
+	/** 清單捲動容器 (Scroll Container)：追蹤時用於捲回頂端 */
+	let listRef: HTMLUListElement | undefined;
+
+	/** 篩選後的日誌列 (Filtered Rows)：文字與格式皆相符者保留 */
+	const filtered = createMemo(() =>
+	{
+		const text = filter().trim().toLowerCase();
+		const selectedKind = kind();
+		return props.rows().filter((row) =>
+			(selectedKind === '' || row.kind === selectedKind)
+			&& (text === '' || row.raw.toLowerCase().includes(text)));
+	});
+
+	/** 追蹤捲動 (Follow Scroll)：可見列數或追蹤狀態變動時，追蹤開啟才捲回頂端 */
+	createEffect(
+		() => ({ count: filtered().length, follow: follow() }),
+		({ follow: enabled }) =>
+		{
+			if (enabled)
+			{
+				listRef?.scrollTo({ top: 0 });
+			}
+		},
+	);
+
 	return (
 		<article class="panel-card">
 			<h2 class="panel-title">{t('log.title')}</h2>
+			<div class="mb-2.5 flex flex-wrap items-center gap-2">
+				<input
+					type="search"
+					value={filter()}
+					onInput={(event) => setFilter(event.currentTarget.value)}
+					placeholder={t('log.filter')}
+					class="min-w-0 flex-1 rounded border border-edge bg-surface px-2 py-1 text-xs text-ink placeholder:text-muted focus:border-accent focus:outline-none"
+				/>
+				<select
+					value={kind()}
+					onChange={(event) => setKind(event.currentTarget.value as IKindFilter)}
+					class="rounded border border-edge bg-surface px-2 py-1 text-xs text-ink focus:border-accent focus:outline-none"
+				>
+					<option value="">{t('log.kindAll')}</option>
+					<For each={Object.values(EnumOllamaLogKind)}>
+						{(value) => <option value={value}>{value}</option>}
+					</For>
+				</select>
+				<button
+					type="button"
+					aria-pressed={follow()}
+					class={`cursor-pointer rounded border px-2.5 py-1 text-xs ${follow() ? 'border-accent bg-accent/15 text-accent' : 'border-edge bg-panel text-muted'}`}
+					onClick={() => setFollow((current) => !current)}
+				>
+					{t('log.follow')}
+				</button>
+				<span class="text-[11px] text-muted">
+					{t('log.matched', { shown: filtered().length, total: props.rows().length })}
+				</span>
+			</div>
 			<Show
-				when={props.rows().length > 0}
+				when={filtered().length > 0}
 				fallback={<p class="text-[13px] text-muted">{t('log.empty')}</p>}
 			>
-				<ul class="m-0 flex max-h-[320px] list-none flex-col gap-1.5 overflow-y-auto p-0">
-					<For each={props.rows()}>
+				<ul ref={listRef} class="m-0 flex max-h-[320px] list-none flex-col gap-1.5 overflow-y-auto p-0">
+					<For each={filtered()}>
 						{(row) => (
 							<li class="flex items-baseline gap-2 text-xs">
 								<span class={`flex-none rounded px-1.5 py-0.5 text-[10px] uppercase bg-accent/15 text-accent kind-${row.kind}`}>

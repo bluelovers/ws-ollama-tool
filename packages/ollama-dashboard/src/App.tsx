@@ -6,6 +6,7 @@ import { connectOllamaStream } from './dashboard/sse-client';
 import { formatTime } from './utils/time-format';
 import { createDashboard } from './dashboard/dashboard';
 import { LogFeed } from './components/LogFeed';
+import { LogInsights } from './components/LogInsights';
 import { MetricChart } from './components/MetricChart';
 import { StatCard } from './components/StatCard';
 
@@ -119,7 +120,8 @@ export default function App()
 				/>
 			</section>
 
-			<section>
+			<section class="grid grid-cols-[repeat(auto-fit,minmax(320px,1fr))] gap-3">
+				<LogInsights insights={() => state.insights} />
 				<LogFeed rows={() => state.rows} />
 			</section>
 		</div>
