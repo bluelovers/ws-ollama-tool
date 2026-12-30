@@ -1,4 +1,5 @@
 import { createMemo, onCleanup, onMount } from 'solid-js';
+import { EnumLocale, setLocale, t } from './i18n';
 import { CHART_SERIES_COLORS, createBarDataset, createLineDataset } from './charts/chart-setup';
 import { summarizeRow } from './utils/row-summary';
 import { connectOllamaStream } from './dashboard/sse-client';
@@ -45,17 +46,26 @@ export default function App()
 		<div class="mx-auto flex max-w-[1200px] flex-col gap-5 p-6">
 			<header class="flex items-center justify-between">
 				<h1 class="m-0 text-xl">Ollama Dashboard</h1>
-				<span class={`rounded-full px-2.5 py-1 text-xs uppercase ${state.connected ? 'bg-ok/15 text-ok' : 'bg-warn/15 text-warn'}`}>
-					{state.connected ? 'live' : 'reconnecting'}
-				</span>
+				<div class="flex items-center gap-2">
+					<button
+						type="button"
+						class="cursor-pointer rounded-full border border-edge bg-panel px-2.5 py-1 text-xs text-muted"
+						onClick={() => setLocale((current) => (current === EnumLocale.en ? EnumLocale.zhTW : EnumLocale.en))}
+					>
+						{t('locale.toggle')}
+					</button>
+					<span class={`rounded-full px-2.5 py-1 text-xs uppercase ${state.connected ? 'bg-ok/15 text-ok' : 'bg-warn/15 text-warn'}`}>
+						{state.connected ? t('status.live') : t('status.reconnecting')}
+					</span>
+				</div>
 			</header>
 
 			<section class="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
-				<StatCard title="Events received" value={() => String(state.received)} />
-				<StatCard title="Requests" value={() => String(totalRequests())} />
-				<StatCard title="Cached tokens" value={() => String(state.cachedTokens)} />
+				<StatCard title={t('stats.eventsReceived')} value={() => String(state.received)} />
+				<StatCard title={t('stats.requests')} value={() => String(totalRequests())} />
+				<StatCard title={t('stats.cachedTokens')} value={() => String(state.cachedTokens)} />
 				<StatCard
-					title="Latest log"
+					title={t('stats.latestLog')}
 					value={() => state.latest ? formatTime(state.latest.at) : '—'}
 					hint={state.latest ? summarizeRow(state.latest.row) : undefined}
 				/>
@@ -63,13 +73,13 @@ export default function App()
 
 			<section class="grid grid-cols-[repeat(auto-fit,minmax(320px,1fr))] gap-3">
 				<MetricChart
-					title="Prompt processing speed (tokens/s)"
+					title={t('charts.promptRate')}
 					type="line"
 					data={() => ({
 						labels: state.tokenRates.map((point) => point.label),
 						datasets: [
 							createLineDataset(
-								'tokens/s',
+								t('series.promptRate'),
 								state.tokenRates.map((point) => point.value),
 								CHART_SERIES_COLORS.promptRate,
 							),
@@ -77,13 +87,13 @@ export default function App()
 					})}
 				/>
 				<MetricChart
-					title="Request latency (ms)"
+					title={t('charts.latency')}
 					type="line"
 					data={() => ({
 						labels: state.latencies.map((point) => point.label),
 						datasets: [
 							createLineDataset(
-								'ms',
+								t('series.latency'),
 								state.latencies.map((point) => point.value),
 								CHART_SERIES_COLORS.latency,
 							),
@@ -91,7 +101,7 @@ export default function App()
 					})}
 				/>
 				<MetricChart
-					title="Requests by status"
+					title={t('charts.byStatus')}
 					type="bar"
 					data={() =>
 					{
@@ -100,7 +110,7 @@ export default function App()
 							labels: entries.map((entry) => entry.status),
 							datasets: [
 								createBarDataset(
-									'requests',
+									t('series.requests'),
 									entries.map((entry) => entry.count),
 									CHART_SERIES_COLORS.status,
 								),

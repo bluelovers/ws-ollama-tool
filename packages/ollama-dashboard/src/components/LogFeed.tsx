@@ -1,5 +1,6 @@
 import { For, Show } from 'solid-js';
 import type { IOllamaLogRow } from 'ollama-log-parser/lib/log-row';
+import { t } from '../i18n';
 
 /** 最近日誌清單 (Log Feed) 型別 */
 export interface ILogFeedProps
@@ -17,10 +18,10 @@ export function LogFeed(props: ILogFeedProps)
 {
 	return (
 		<article class="panel-card">
-			<h2 class="panel-title">Recent log rows</h2>
+			<h2 class="panel-title">{t('log.title')}</h2>
 			<Show
 				when={props.rows().length > 0}
-				fallback={<p class="text-[13px] text-muted">Waiting for log rows…</p>}
+				fallback={<p class="text-[13px] text-muted">{t('log.empty')}</p>}
 			>
 				<ul class="m-0 flex max-h-[320px] list-none flex-col gap-1.5 overflow-y-auto p-0">
 					<For each={props.rows()}>
