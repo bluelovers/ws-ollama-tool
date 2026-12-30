@@ -106,6 +106,14 @@ export enum EnumOllamaLogLlamaPayloadKind
 	GRAPH_REALLOC = 'graphRealloc',
 	/** operator() 建立 indexer KV cache 的大小 */
 	INDEXER_KV_CACHE = 'indexerKvCache',
+	/** common_params_print_info 的建置資訊 */
+	BUILD_INFO = 'buildInfo',
+	/** common_params_print_info 的日誌冗長度 */
+	VERBOSITY = 'verbosity',
+	/** device_info 區塊：表頭與裝置續行 */
+	DEVICE_INFO = 'deviceInfo',
+	/** system_info 的系統與指令集資訊 */
+	SYSTEM_INFO = 'systemInfo',
 	/** sampler 參數區塊表頭 (Sampler Params)：參數由後續續行併入 */
 	SAMPLER_PARAMS = 'samplerParams',
 }
@@ -167,6 +175,69 @@ export interface IOllamaLogLlamaIndexerKvCachePayload
 	size: number;
 }
 
+/** common_params_print_info 的建置資訊 (Build Info) */
+export interface IOllamaLogLlamaBuildInfoPayload
+{
+	/** 負載型別 (Payload Kind) */
+	kind: EnumOllamaLogLlamaPayloadKind.BUILD_INFO;
+	/** 建置編號 (Build) */
+	build: number;
+	/** 建置雜湊 (Commit Hash)，如 868803eb5 */
+	commit: string;
+	/** 編譯器 (Compiler)，如 Clang 18.1.8 */
+	compiler: string;
+	/** 目標平台 (Platform)，如 Windows AMD64 */
+	platform: string;
+}
+
+/** common_params_print_info 的日誌冗長度 (Verbosity) */
+export interface IOllamaLogLlamaVerbosityPayload
+{
+	/** 負載型別 (Payload Kind) */
+	kind: EnumOllamaLogLlamaPayloadKind.VERBOSITY;
+	/** 冗長度 (Verbosity)，對應 `-lv N` CLI 參數 */
+	verbosity: number;
+}
+
+/** device_info 區塊的單一裝置 (Device)：裝置識別、名稱與記憶體容量 */
+export interface IOllamaLogLlamaDevice
+{
+	/** 裝置識別 (Device Id)，如 CPU / CUDA0 */
+	id: string;
+	/** 裝置名稱 (Device Name)，如 NVIDIA GeForce RTX 3080 Ti Laptop GPU */
+	name: string;
+	/** 記憶體總量 (Memory Total)，單位 MiB */
+	memoryTotal: number;
+	/** 記憶體可用量 (Memory Free)，單位 MiB */
+	memoryFree: number;
+}
+
+/** device_info 區塊 (Device Info)：表頭列不含裝置，由後續裝置續行併入 */
+export interface IOllamaLogLlamaDeviceInfoPayload
+{
+	/** 負載型別 (Payload Kind) */
+	kind: EnumOllamaLogLlamaPayloadKind.DEVICE_INFO;
+	/** 裝置清單 (Devices)：表頭解析時為空，續行解析時為該行單一裝置 */
+	devices: IOllamaLogLlamaDevice[];
+}
+
+/** system_info 的系統與指令集資訊 (System Info) */
+export interface IOllamaLogLlamaSystemInfoPayload
+{
+	/** 負載型別 (Payload Kind) */
+	kind: EnumOllamaLogLlamaPayloadKind.SYSTEM_INFO;
+	/** 目前執行緒數 (Threads) */
+	nThreads: number;
+	/** 批次處理執行緒數 (Threads Batch) */
+	nThreadsBatch: number;
+	/** 斜線後的系統執行緒總數 (Total Threads) */
+	nThreadsTotal: number;
+	/** 旗標群組 (Group)，如 CPU；來源日誌未標示群組前綴時省略 */
+	group?: string;
+	/** 指令集旗標 (Feature Flags)：名稱 → 是否啟用 */
+	flags: Record<string, number>;
+}
+
 /** sampler 參數區塊表頭 (Sampler Params)：僅表頭列，參數由後續續行併入 */
 export interface IOllamaLogLlamaSamplerParamsPayload
 {
@@ -182,6 +253,10 @@ export type IOllamaLogLlamaPayload =
 	| IOllamaLogLlamaCachedTokensPayload
 	| IOllamaLogLlamaGraphReallocPayload
 	| IOllamaLogLlamaIndexerKvCachePayload
+	| IOllamaLogLlamaBuildInfoPayload
+	| IOllamaLogLlamaVerbosityPayload
+	| IOllamaLogLlamaDeviceInfoPayload
+	| IOllamaLogLlamaSystemInfoPayload
 	| IOllamaLogLlamaSamplerParamsPayload;
 
 /** llama.cpp 伺服器輸出列 */

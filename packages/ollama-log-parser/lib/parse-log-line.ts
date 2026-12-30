@@ -38,6 +38,24 @@ const LLAMA_GRAPH_REALLOC_PATTERN = /^graph reallocation: nodes = (?<nodes>\d+) 
 /** operator() 建立 indexer KV cache 的大小訊息 (Indexer KV Cache) */
 const LLAMA_INDEXER_KV_CACHE_PATTERN = /^creating indexer KV cache, size = (?<size>\d+) cells$/;
 
+/** common_params_print_info 的建置資訊 (Build Info) */
+const LLAMA_BUILD_INFO_PATTERN = /^common_params_print_info: build (?<build>\d+) \((?<commit>[0-9a-fA-F]+)\) with (?<compiler>.+?) for (?<platform>.+)$/;
+
+/** common_params_print_info 的日誌冗長度 (Verbosity)：行尾的 CLI 提示不屬結構化欄位 */
+const LLAMA_VERBOSITY_PATTERN = /^common_params_print_info: verbosity = (?<verbosity>\d+)/;
+
+/** device_info 區塊表頭 (Device Info)：裝置不在本列，由後續續行併入 */
+const LLAMA_DEVICE_INFO_HEADER_PATTERN = /^device_info:$/;
+
+/** device_info 區塊的裝置列 (Device)：`- 識別 : 名稱 (總量 MiB, 可用 MiB free)` */
+const LLAMA_DEVICE_PATTERN = /^\s*-\s+(?<id>\S+)\s*:\s*(?<name>.+?)\s+\((?<memoryTotal>\d+) MiB, (?<memoryFree>\d+) MiB free\)$/;
+
+/** system_info 的系統與指令集資訊 (System Info)：豎線前為執行緒數，其後為旗標區 */
+const LLAMA_SYSTEM_INFO_PATTERN = /^system_info: n_threads = (?<nThreads>\d+) \(n_threads_batch = (?<nThreadsBatch>\d+)\) \/ (?<nThreadsTotal>\d+) \| (?<tail>.+)$/;
+
+/** 旗標區首段的群組前綴 (Group Prefix)：`群組 : 旗標` 表示該旗標所屬群組 */
+const SYSTEM_INFO_GROUP_PATTERN = /^(?<group>[^\s:]+)\s*:\s*(?<flag>\S+)$/;
+
 /** 縮排數值參數續行 (Params)：縮排開頭，key = 數值以 ", " 相連 */
 const PARAMS_LINE_PATTERN = /^[ \t]+(?<pairs>(?:[a-z_][a-z0-9_]* = -?\d+(?:\.\d+)?)(?:, [a-z_][a-z0-9_]* = -?\d+(?:\.\d+)?)*)\s*$/;
 
@@ -143,6 +161,47 @@ function parseGinRow(input: string): IOllamaLogGinRow | undefined
 }
 
 /**
+ * 解析 system_info 的旗標區段 (Feature Flags)
+ *
+ * 豎線分隔的段落形如 `旗標 = 值`，首段可帶 `群組 : ` 前綴標示所屬群組；
+ * 末段豎線後為空字串，不含 ` = ` 者略過
+ *
+ * @param tail - 豎線後的旗標原文
+ * @returns 群組名與旗標鍵值；未標示群組時 group 為 undefined
+ */
+function parseSystemInfoFlags(tail: string): { group?: string, flags: Record<string, number> }
+{
+	const flags: Record<string, number> = {};
+	let group: string | undefined;
+
+	for (const segment of tail.split('|'))
+	{
+		const pair = segment.trim();
+		const separatorIndex = pair.lastIndexOf(' = ');
+		if (separatorIndex === -1)
+		{
+			continue;
+		}
+
+		const value = Number(pair.slice(separatorIndex + 3));
+		const key = pair.slice(0, separatorIndex);
+
+		/** 首段的 `群組 : 旗標` 拆出群組名，其餘段落直接以旗標名為鍵 */
+		const groupMatch = SYSTEM_INFO_GROUP_PATTERN.exec(key);
+		if (groupMatch?.groups)
+		{
+			group = groupMatch.groups['group'];
+			flags[groupMatch.groups['flag']] = value;
+			continue;
+		}
+
+		flags[key] = value;
+	}
+
+	return { group, flags };
+}
+
+/**
  * 解析已知訊息型別的結構化負載 (Payload)
  *
  * 依訊息本文比對已知格式，皆不符者回傳 undefined，
@@ -200,6 +259,66 @@ function parseLlamaPayload(body: string): IOllamaLogLlamaPayload | undefined
 		return {
 			kind: EnumOllamaLogLlamaPayloadKind.INDEXER_KV_CACHE,
 			size: Number(indexerKvCache['size']),
+		};
+	}
+
+	const buildInfo = LLAMA_BUILD_INFO_PATTERN.exec(body)?.groups;
+	if (buildInfo)
+	{
+		return {
+			kind: EnumOllamaLogLlamaPayloadKind.BUILD_INFO,
+			build: Number(buildInfo['build']),
+			commit: buildInfo['commit'],
+			compiler: buildInfo['compiler'],
+			platform: buildInfo['platform'],
+		};
+	}
+
+	const verbosity = LLAMA_VERBOSITY_PATTERN.exec(body)?.groups;
+	if (verbosity)
+	{
+		return {
+			kind: EnumOllamaLogLlamaPayloadKind.VERBOSITY,
+			verbosity: Number(verbosity['verbosity']),
+		};
+	}
+
+	/** device_info 區塊表頭：裝置不在本列，由後續續行併入負載 */
+	if (LLAMA_DEVICE_INFO_HEADER_PATTERN.test(body))
+	{
+		return {
+			kind: EnumOllamaLogLlamaPayloadKind.DEVICE_INFO,
+			devices: [],
+		};
+	}
+
+	const device = LLAMA_DEVICE_PATTERN.exec(body)?.groups;
+	if (device)
+	{
+		return {
+			kind: EnumOllamaLogLlamaPayloadKind.DEVICE_INFO,
+			devices: [{
+				id: device['id'],
+				name: device['name'],
+				memoryTotal: Number(device['memoryTotal']),
+				memoryFree: Number(device['memoryFree']),
+			}],
+		};
+	}
+
+	const systemInfo = LLAMA_SYSTEM_INFO_PATTERN.exec(body)?.groups;
+	if (systemInfo)
+	{
+		const { group, flags } = parseSystemInfoFlags(systemInfo['tail']);
+
+		return {
+			kind: EnumOllamaLogLlamaPayloadKind.SYSTEM_INFO,
+			nThreads: Number(systemInfo['nThreads']),
+			nThreadsBatch: Number(systemInfo['nThreadsBatch']),
+			nThreadsTotal: Number(systemInfo['nThreadsTotal']),
+			/** 來源日誌未標示群組前綴時省略 group */
+			...(group !== undefined && { group }),
+			flags,
 		};
 	}
 
