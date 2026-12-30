@@ -114,6 +114,16 @@ export enum EnumOllamaLogLlamaPayloadKind
 	DEVICE_INFO = 'deviceInfo',
 	/** system_info 的系統與指令集資訊 */
 	SYSTEM_INFO = 'systemInfo',
+	/** init 的 chat template thinking 標記 */
+	CHAT_TEMPLATE = 'chatTemplate',
+	/** kwarg 是否受 template 支援 */
+	TEMPLATE_KWARG = 'templateKwarg',
+	/** server 模型載入完成 */
+	MODEL_LOADED = 'modelLoaded',
+	/** server 監聽位址 */
+	LISTENING = 'listening',
+	/** slots 全數閒置 */
+	SLOTS_IDLE = 'slotsIdle',
 	/** sampler 參數區塊表頭 (Sampler Params)：參數由後續續行併入 */
 	SAMPLER_PARAMS = 'samplerParams',
 }
@@ -238,6 +248,49 @@ export interface IOllamaLogLlamaSystemInfoPayload
 	flags: Record<string, number>;
 }
 
+/** init 的 chat template 設定 (Chat Template) */
+export interface IOllamaLogLlamaChatTemplatePayload
+{
+	/** 負載型別 (Payload Kind) */
+	kind: EnumOllamaLogLlamaPayloadKind.CHAT_TEMPLATE;
+	/** thinking 標記 (Thinking)，來源值 0 / 1 */
+	thinking: number;
+}
+
+/** template 的 kwarg 支援狀態 (Template Kwarg) */
+export interface IOllamaLogLlamaTemplateKwargPayload
+{
+	/** 負載型別 (Payload Kind) */
+	kind: EnumOllamaLogLlamaPayloadKind.TEMPLATE_KWARG;
+	/** kwarg 名稱 (Kwarg)，如 preserve_reasoning */
+	kwarg: string;
+	/** 該 kwarg 是否受 template 支援 (Supported) */
+	supported: boolean;
+}
+
+/** server 模型載入完成 (Model Loaded)：無附加欄位，以負載型別標示事件 */
+export interface IOllamaLogLlamaModelLoadedPayload
+{
+	/** 負載型別 (Payload Kind) */
+	kind: EnumOllamaLogLlamaPayloadKind.MODEL_LOADED;
+}
+
+/** server 監聽位址 (Listening) */
+export interface IOllamaLogLlamaListeningPayload
+{
+	/** 負載型別 (Payload Kind) */
+	kind: EnumOllamaLogLlamaPayloadKind.LISTENING;
+	/** 監聽位址 (Url)，如 http://localhost:61070 */
+	url: string;
+}
+
+/** slots 全數閒置 (Slots Idle)：無附加欄位，以負載型別標示事件 */
+export interface IOllamaLogLlamaSlotsIdlePayload
+{
+	/** 負載型別 (Payload Kind) */
+	kind: EnumOllamaLogLlamaPayloadKind.SLOTS_IDLE;
+}
+
 /** sampler 參數區塊表頭 (Sampler Params)：僅表頭列，參數由後續續行併入 */
 export interface IOllamaLogLlamaSamplerParamsPayload
 {
@@ -257,6 +310,11 @@ export type IOllamaLogLlamaPayload =
 	| IOllamaLogLlamaVerbosityPayload
 	| IOllamaLogLlamaDeviceInfoPayload
 	| IOllamaLogLlamaSystemInfoPayload
+	| IOllamaLogLlamaChatTemplatePayload
+	| IOllamaLogLlamaTemplateKwargPayload
+	| IOllamaLogLlamaModelLoadedPayload
+	| IOllamaLogLlamaListeningPayload
+	| IOllamaLogLlamaSlotsIdlePayload
 	| IOllamaLogLlamaSamplerParamsPayload;
 
 /** llama.cpp 伺服器輸出列 */

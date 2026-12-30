@@ -56,6 +56,21 @@ const LLAMA_SYSTEM_INFO_PATTERN = /^system_info: n_threads = (?<nThreads>\d+) \(
 /** 旗標區首段的群組前綴 (Group Prefix)：`群組 : 旗標` 表示該旗標所屬群組 */
 const SYSTEM_INFO_GROUP_PATTERN = /^(?<group>[^\s:]+)\s*:\s*(?<flag>\S+)$/;
 
+/** init 的 chat template 設定 (Chat Template) */
+const LLAMA_CHAT_TEMPLATE_PATTERN = /^init: chat template, thinking = (?<thinking>\d+)$/;
+
+/** template 的 kwarg 支援狀態 (Template Kwarg)：`名稱 kwarg: [not ]supported by template` */
+const LLAMA_TEMPLATE_KWARG_PATTERN = /^(?<kwarg>[a-z_][a-z0-9_]*) kwarg: (?<negated>not )?supported by template$/;
+
+/** server 模型載入完成 (Model Loaded) */
+const LLAMA_MODEL_LOADED_PATTERN = /^model loaded$/;
+
+/** server 監聽位址 (Listening) */
+const LLAMA_LISTENING_PATTERN = /^listening on (?<url>\S+)$/;
+
+/** slots 全數閒置 (Slots Idle) */
+const LLAMA_SLOTS_IDLE_PATTERN = /^all slots are idle$/;
+
 /** 縮排數值參數續行 (Params)：縮排開頭，key = 數值以 ", " 相連 */
 const PARAMS_LINE_PATTERN = /^[ \t]+(?<pairs>(?:[a-z_][a-z0-9_]* = -?\d+(?:\.\d+)?)(?:, [a-z_][a-z0-9_]* = -?\d+(?:\.\d+)?)*)\s*$/;
 
@@ -319,6 +334,50 @@ function parseLlamaPayload(body: string): IOllamaLogLlamaPayload | undefined
 			/** 來源日誌未標示群組前綴時省略 group */
 			...(group !== undefined && { group }),
 			flags,
+		};
+	}
+
+	const chatTemplate = LLAMA_CHAT_TEMPLATE_PATTERN.exec(body)?.groups;
+	if (chatTemplate)
+	{
+		return {
+			kind: EnumOllamaLogLlamaPayloadKind.CHAT_TEMPLATE,
+			thinking: Number(chatTemplate['thinking']),
+		};
+	}
+
+	const templateKwarg = LLAMA_TEMPLATE_KWARG_PATTERN.exec(body)?.groups;
+	if (templateKwarg)
+	{
+		return {
+			kind: EnumOllamaLogLlamaPayloadKind.TEMPLATE_KWARG,
+			kwarg: templateKwarg['kwarg'],
+			/** 缺 `not ` 前綴即為受 template 支援 */
+			supported: templateKwarg['negated'] === undefined,
+		};
+	}
+
+	/** 模型載入與 slots 閒置事件無附加欄位，以負載型別標示事件供分類統計 */
+	if (LLAMA_MODEL_LOADED_PATTERN.test(body))
+	{
+		return {
+			kind: EnumOllamaLogLlamaPayloadKind.MODEL_LOADED,
+		};
+	}
+
+	const listening = LLAMA_LISTENING_PATTERN.exec(body)?.groups;
+	if (listening)
+	{
+		return {
+			kind: EnumOllamaLogLlamaPayloadKind.LISTENING,
+			url: listening['url'],
+		};
+	}
+
+	if (LLAMA_SLOTS_IDLE_PATTERN.test(body))
+	{
+		return {
+			kind: EnumOllamaLogLlamaPayloadKind.SLOTS_IDLE,
 		};
 	}
 
