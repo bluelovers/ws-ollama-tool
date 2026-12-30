@@ -30,6 +30,16 @@ const __STAT_ROW_KEYS = [
 	'memorySeqRm',
 	'graphRealloc',
 	'params',
+	'build',
+	'devices',
+	'system',
+	'listening',
+	'verbosity',
+	'chatTemplate',
+	'templateKwargs',
+	'modelLoaded',
+	'slotsIdle',
+	'indexerKv',
 ] as const;
 
 /** 統計列鍵 (Stat Row Key) */
@@ -106,6 +116,45 @@ function statRowValue(insights: ILogInsights, key: IStatRowKey): string
 			return Object.entries(insights.params)
 				.map(([key, value]) => `${key}=${value}`)
 				.join(' ');
+		case 'build':
+			return insights.build
+				? `b${insights.build.build} · ${insights.build.commit} · ${insights.build.compiler} · ${insights.build.platform}`
+				: '';
+		case 'devices':
+			return Object.values(insights.devices)
+				.map((device) => `${device.id} ${device.name} (${device.memoryFree}/${device.memoryTotal} MiB)`)
+				.join(' · ');
+		case 'system':
+		{
+			if (!insights.system)
+			{
+				return '';
+			}
+			/** 已啟用的指令集旗標 (Enabled Flags)：值非 0 者 */
+			{
+				const enabled = Object.entries(insights.system.flags)
+					.filter(([, value]) => value !== 0)
+					.map(([name]) => name);
+				const threads = `${insights.system.nThreads}/${insights.system.nThreadsBatch}/${insights.system.nThreadsTotal} threads`;
+				return enabled.length > 0 ? `${threads} · ${enabled.join(' ')}` : threads;
+			}
+		}
+		case 'listening':
+			return insights.listeningUrl ?? '';
+		case 'verbosity':
+			return insights.verbosity !== undefined ? String(insights.verbosity) : '';
+		case 'chatTemplate':
+			return insights.thinking !== undefined ? `thinking=${insights.thinking}` : '';
+		case 'templateKwargs':
+			return Object.entries(insights.templateKwargs)
+				.map(([kwarg, supported]) => `${kwarg}=${supported ? '✓' : '✗'}`)
+				.join(' · ');
+		case 'modelLoaded':
+			return insights.modelLoaded > 0 ? String(insights.modelLoaded) : '';
+		case 'slotsIdle':
+			return insights.slotsIdle > 0 ? String(insights.slotsIdle) : '';
+		case 'indexerKv':
+			return insights.indexerKvCells !== undefined ? `${insights.indexerKvCells} cells` : '';
 	}
 }
 

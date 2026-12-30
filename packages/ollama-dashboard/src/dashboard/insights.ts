@@ -1,7 +1,10 @@
 import {
 	EnumOllamaLogKind,
 	EnumOllamaLogLlamaPayloadKind,
+	type IOllamaLogLlamaBuildInfoPayload,
+	type IOllamaLogLlamaDevice,
 	type IOllamaLogLlamaRow,
+	type IOllamaLogLlamaSystemInfoPayload,
 	type IOllamaLogRow,
 } from 'ollama-log-parser/lib/log-row';
 import { parseLatencyMs } from '../utils/latency';
@@ -63,6 +66,26 @@ export interface ILogInsights
 	graphSplits?: number;
 	/** 採樣參數 (Sampling Params)：最近一次參數區塊的合併結果，後寫入者覆蓋 */
 	params: Record<string, number>;
+	/** 建置資訊 (Build Info)：伺服器建置時寫入一次 */
+	build?: Omit<IOllamaLogLlamaBuildInfoPayload, 'kind'>;
+	/** 裝置容量 (Devices)：裝置 id → 識別與記憶體，於啟動時逐列併入 */
+	devices: Record<string, IOllamaLogLlamaDevice>;
+	/** 系統與指令集資訊 (System Info)：啟動時寫入一次 */
+	system?: Omit<IOllamaLogLlamaSystemInfoPayload, 'kind'>;
+	/** 監聽位址 (Listening Url)：server 監聽就緒時寫入 */
+	listeningUrl?: string;
+	/** 日誌冗長度 (Verbosity)：對應 -lv CLI 參數 */
+	verbosity?: number;
+	/** Chat template thinking 標記 (Thinking Flag)，0 或 1 */
+	thinking?: number;
+	/** Template kwarg 支援狀態 (Template Kwarg Support)：名稱 → 是否受支援 */
+	templateKwargs: Record<string, boolean>;
+	/** 模型載入事件數 (Model Loaded Events) */
+	modelLoaded: number;
+	/** slots 全數閒置事件數 (Slots Idle Events) */
+	slotsIdle: number;
+	/** 最新 indexer KV cache 大小 (Latest Indexer KV Size)，單位 cells */
+	indexerKvCells?: number;
 	/** 未支援列計數 (Unsupported Rows) */
 	unsupported: number;
 	/** 參數續行列計數 (Params Rows) */
@@ -138,6 +161,10 @@ export function createEmptyInsights(): ILogInsights
 		promptRateLatest: 0,
 		cachedEvents: 0,
 		params: {},
+		devices: {},
+		templateKwargs: {},
+		modelLoaded: 0,
+		slotsIdle: 0,
 		unsupported: 0,
 		paramsRows: 0,
 	};
@@ -198,6 +225,52 @@ function accumulateLlamaPayload(insights: ILogInsights, payload: IOllamaLogLlama
 		case EnumOllamaLogLlamaPayloadKind.SAMPLER_PARAMS:
 			/** 表頭列 (Header) 解析時參數為空，實際值由續行列併入 */
 			mergeParams(insights.params, payload.params);
+			break;
+		case EnumOllamaLogLlamaPayloadKind.BUILD_INFO:
+			/** 建置資訊 (Build Info) 於啟動時寫入一次，保留完整欄位供面板格式化 */
+			insights.build = {
+				build: payload.build,
+				commit: payload.commit,
+				compiler: payload.compiler,
+				platform: payload.platform,
+			};
+			break;
+		case EnumOllamaLogLlamaPayloadKind.DEVICE_INFO:
+			/** 表頭列裝置為空，續行逐列帶入單一裝置，以 id 累加成裝置表 */
+			for (const device of payload.devices)
+			{
+				insights.devices[device.id] = device;
+			}
+			break;
+		case EnumOllamaLogLlamaPayloadKind.SYSTEM_INFO:
+			insights.system = {
+				nThreads: payload.nThreads,
+				nThreadsBatch: payload.nThreadsBatch,
+				nThreadsTotal: payload.nThreadsTotal,
+				group: payload.group,
+				flags: payload.flags,
+			};
+			break;
+		case EnumOllamaLogLlamaPayloadKind.LISTENING:
+			insights.listeningUrl = payload.url;
+			break;
+		case EnumOllamaLogLlamaPayloadKind.VERBOSITY:
+			insights.verbosity = payload.verbosity;
+			break;
+		case EnumOllamaLogLlamaPayloadKind.CHAT_TEMPLATE:
+			insights.thinking = payload.thinking;
+			break;
+		case EnumOllamaLogLlamaPayloadKind.TEMPLATE_KWARG:
+			insights.templateKwargs[payload.kwarg] = payload.supported;
+			break;
+		case EnumOllamaLogLlamaPayloadKind.MODEL_LOADED:
+			insights.modelLoaded += 1;
+			break;
+		case EnumOllamaLogLlamaPayloadKind.SLOTS_IDLE:
+			insights.slotsIdle += 1;
+			break;
+		case EnumOllamaLogLlamaPayloadKind.INDEXER_KV_CACHE:
+			insights.indexerKvCells = payload.size;
 			break;
 		default:
 			/** 未辨識負載無對應統計 */
@@ -289,8 +362,8 @@ export function deriveParamRules(params: Record<string, number>): IParamRule[]
 {
 	const rules: IParamRule[] = [];
 
-	/** 溫度 (Temperature)：0 為確定性輸出、超過門檻則分布過度平坦 */
-	const temperature = params.temperature;
+	/** 溫度 (Temperature)：0 為確定性輸出、超過門檻則分布過度平坦；鍵名與日誌一致為 temp */
+	const temperature = params.temp;
 	if (temperature !== undefined)
 	{
 		if (temperature === __TEMP_GREEDY)
