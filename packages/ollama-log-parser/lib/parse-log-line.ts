@@ -20,8 +20,8 @@ const SLOG_ATTR_PATTERN = /(?<key>\w+)=(?<value>"(?:[^"\\]|\\.)*"|[^\s"]+)/g;
 /** GIN 存取日誌 (Access Log)：[GIN] 日期 - 時間 | 狀態碼 | 延遲 | 用戶端 | 方法 路徑 */
 const GIN_PATTERN = /^\[GIN\]\s+(?<date>\S+)\s+-\s+(?<time>\S+)\s+\|\s+(?<status>\d+)\s+\|\s+(?<latency>\S+)\s+\|\s+(?<client>\S+)\s+\|\s+(?<method>\S+)\s+"(?<path>[^"]*)"\s*$/;
 
-/** llama.cpp 輸出行：小寫開頭的元件前綴 (Prefix) + 冒號 + 訊息 */
-const LLAMA_PATTERN = /^(?<prefix>[a-z][a-z0-9_]*(?:[ \t]+[a-z_][\w()]*)*)\s*:\s?(?<message>.*)$/;
+/** llama.cpp 輸出行：小寫開頭的元件前綴 (Prefix，如 operator() 這類函式名可帶尾隨括號) + 冒號 + 訊息 */
+const LLAMA_PATTERN = /^(?<prefix>[a-z][a-z0-9_]*(?:\(\))?(?:[ \t]+[a-z_][\w()]*)*)\s*:\s?(?<message>.*)$/;
 
 /** slot 列訊息表頭 (Header)：id N | task M | 訊息本文 */
 const LLAMA_SLOT_HEADER_PATTERN = /^\s*id\s+(?<slotId>\d+)\s+\|\s*task\s+(?<taskId>-?\d+)\s+\|/;
@@ -34,6 +34,9 @@ const LLAMA_CACHED_TOKENS_PATTERN = /^cached n_tokens = (?<cachedTokens>\d+), me
 
 /** graph reallocation 重配置訊息 (Graph Realloc) */
 const LLAMA_GRAPH_REALLOC_PATTERN = /^graph reallocation: nodes = (?<nodes>\d+) \(changed = (?<changed>\d+)\), splits = (?<splits>\d+), n_same = (?<nSame>\d+), n_diff = (?<nDiff>\d+)$/;
+
+/** operator() 建立 indexer KV cache 的大小訊息 (Indexer KV Cache) */
+const LLAMA_INDEXER_KV_CACHE_PATTERN = /^creating indexer KV cache, size = (?<size>\d+) cells$/;
 
 /** 縮排數值參數續行 (Params)：縮排開頭，key = 數值以 ", " 相連 */
 const PARAMS_LINE_PATTERN = /^[ \t]+(?<pairs>(?:[a-z_][a-z0-9_]* = -?\d+(?:\.\d+)?)(?:, [a-z_][a-z0-9_]* = -?\d+(?:\.\d+)?)*)\s*$/;
@@ -142,7 +145,7 @@ function parseGinRow(input: string): IOllamaLogGinRow | undefined
 /**
  * 解析已知訊息型別的結構化負載 (Payload)
  *
- * 依訊息本文比對三種已知格式，皆不符者回傳 undefined，
+ * 依訊息本文比對已知格式，皆不符者回傳 undefined，
  * 使未辨識的訊息仍完整保留於 message 原文
  *
  * @param body - 剝除 slot 表頭後的訊息本文
@@ -188,6 +191,15 @@ function parseLlamaPayload(body: string): IOllamaLogLlamaPayload | undefined
 			splits: Number(graphRealloc['splits']),
 			nSame: Number(graphRealloc['nSame']),
 			nDiff: Number(graphRealloc['nDiff']),
+		};
+	}
+
+	const indexerKvCache = LLAMA_INDEXER_KV_CACHE_PATTERN.exec(body)?.groups;
+	if (indexerKvCache)
+	{
+		return {
+			kind: EnumOllamaLogLlamaPayloadKind.INDEXER_KV_CACHE,
+			size: Number(indexerKvCache['size']),
 		};
 	}
 

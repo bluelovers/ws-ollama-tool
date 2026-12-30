@@ -104,6 +104,8 @@ export enum EnumOllamaLogLlamaPayloadKind
 	CACHED_TOKENS = 'cachedTokens',
 	/** graph reallocation 重配置 */
 	GRAPH_REALLOC = 'graphRealloc',
+	/** operator() 建立 indexer KV cache 的大小 */
+	INDEXER_KV_CACHE = 'indexerKvCache',
 	/** sampler 參數區塊表頭 (Sampler Params)：參數由後續續行併入 */
 	SAMPLER_PARAMS = 'samplerParams',
 }
@@ -156,6 +158,15 @@ export interface IOllamaLogLlamaGraphReallocPayload
 	nDiff: number;
 }
 
+/** operator() 建立 indexer KV cache (Indexer KV Cache) 的大小 */
+export interface IOllamaLogLlamaIndexerKvCachePayload
+{
+	/** 負載型別 (Payload Kind) */
+	kind: EnumOllamaLogLlamaPayloadKind.INDEXER_KV_CACHE;
+	/** 快取大小 (Size)，單位為 cells */
+	size: number;
+}
+
 /** sampler 參數區塊表頭 (Sampler Params)：僅表頭列，參數由後續續行併入 */
 export interface IOllamaLogLlamaSamplerParamsPayload
 {
@@ -170,6 +181,7 @@ export type IOllamaLogLlamaPayload =
 	| IOllamaLogLlamaPromptProcessingPayload
 	| IOllamaLogLlamaCachedTokensPayload
 	| IOllamaLogLlamaGraphReallocPayload
+	| IOllamaLogLlamaIndexerKvCachePayload
 	| IOllamaLogLlamaSamplerParamsPayload;
 
 /** llama.cpp 伺服器輸出列 */
