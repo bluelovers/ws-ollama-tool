@@ -47,14 +47,18 @@
     "tsc:showConfig": "ynpx get-current-tsconfig -p"
   },
   "dependencies": {
-    "@novel-segment/dict-loader-core": "^2.0.2",
-    "@novel-segment/loader-line": "^2.0.2",
+    "@logdna/tail-file": "^5.0.3",
+    "@novel-segment/dict-loader-core": "^2.0.4",
+    "@novel-segment/loader-line": "^2.0.4",
+    "@novel-segment/stream-loader-core": "^2.0.3",
     "csv-parse": "^7.0.3",
     "dayjs": "^1.11.23",
     "dayjs-tz-helper": "^1.0.8",
     "fast-glob": "^3.3.3",
+    "tail": "^2.2.6",
     "ts-type": "^3.0.29",
     "tslib": ">=2.8.1",
-    "upath2": "^3.1.29"
+    "udsv": "^0.7.3",
+    "upath2": "^4.0.0"
   }
 }
