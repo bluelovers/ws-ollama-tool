@@ -61,6 +61,7 @@
   "devDependencies": {
     "@bluelovers/conventional-changelog-bluelovers": "*",
     "@bluelovers/tsconfig": "^2.0.3",
+    "@types/bun": "^1.5.0",
     "@types/jest": "^30.0.0",
     "@types/node": "^26.6.12",
     "@yarn-tool/require-resolve": "^4.0.23",
