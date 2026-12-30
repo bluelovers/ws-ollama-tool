@@ -1,0 +1,199 @@
+:root
+{
+	color-scheme: dark;
+	--bg: #0f172a;
+	--panel: #1e293b;
+	--border: #334155;
+	--text: #e2e8f0;
+	--muted: #94a3b8;
+	--accent: #38bdf8;
+	--ok: #4ade80;
+	--warn: #fbbf24;
+}
+
+*
+{
+	box-sizing: border-box;
+}
+
+body
+{
+	margin: 0;
+	font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+	background: var(--bg);
+	color: var(--text);
+}
+
+.dashboard
+{
+	max-width: 1200px;
+	margin: 0 auto;
+	padding: 24px;
+	display: flex;
+	flex-direction: column;
+	gap: 20px;
+}
+
+.dashboard-header
+{
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.dashboard-header h1
+{
+	margin: 0;
+	font-size: 20px;
+}
+
+.connection
+{
+	font-size: 12px;
+	padding: 4px 10px;
+	border-radius: 999px;
+	text-transform: uppercase;
+}
+
+.connection.is-live
+{
+	background: rgba(74, 222, 128, 0.15);
+	color: var(--ok);
+}
+
+.connection.is-down
+{
+	background: rgba(251, 191, 36, 0.15);
+	color: var(--warn);
+}
+
+.stats
+{
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+	gap: 12px;
+}
+
+.stat-card,
+.chart-panel,
+.log-feed
+{
+	background: var(--panel);
+	border: 1px solid var(--border);
+	border-radius: 10px;
+	padding: 16px;
+}
+
+.stat-card h2,
+.chart-panel h2,
+.log-feed h2
+{
+	margin: 0 0 8px;
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--muted);
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+}
+
+.stat-value
+{
+	margin: 0;
+	font-size: 26px;
+	font-weight: 700;
+	/* 統計值固定單行，超出時以省略號收斂，避免撐破卡片版面 */
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.stat-hint
+{
+	margin: 6px 0 0;
+	font-size: 12px;
+	color: var(--muted);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.charts
+{
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+	gap: 12px;
+}
+
+/* Chart.js 的 responsive 繪圖需要具備高度的定位父層，否則 canvas 高度為 0 */
+.chart-canvas
+{
+	position: relative;
+	height: 240px;
+}
+
+.log-feed ul
+{
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	max-height: 320px;
+	overflow-y: auto;
+}
+
+.log-feed li
+{
+	display: flex;
+	gap: 8px;
+	align-items: baseline;
+	font-size: 12px;
+}
+
+/** 逐行可水平捲動 (Per-line Scroll)：長日誌行截斷後仍能捲動閱讀全文；
+    code 需為區塊元素且允許收縮（flex 預設 min-width: auto 會阻止收縮） */
+.log-feed code
+{
+	display: block;
+	flex: 1;
+	min-width: 0;
+	color: var(--text);
+	white-space: nowrap;
+	overflow-x: auto;
+}
+
+.log-empty
+{
+	color: var(--muted);
+	font-size: 13px;
+}
+
+.kind
+{
+	flex: none;
+	font-size: 10px;
+	text-transform: uppercase;
+	padding: 2px 6px;
+	border-radius: 4px;
+	background: rgba(56, 189, 248, 0.15);
+	color: var(--accent);
+}
+
+.kind-gin
+{
+	background: rgba(74, 222, 128, 0.15);
+	color: var(--ok);
+}
+
+.kind-llama
+{
+	background: rgba(167, 139, 250, 0.15);
+	color: #a78bfa;
+}
+
+.kind-unsupported
+{
+	background: rgba(148, 163, 184, 0.15);
+	color: var(--muted);
+}

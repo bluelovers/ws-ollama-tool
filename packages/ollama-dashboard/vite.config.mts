@@ -1,0 +1,20 @@
+import { defineConfig } from 'vite';
+import solid from 'vite-plugin-solid';
+
+export default defineConfig({
+	plugins: [solid()],
+	server: {
+		/**
+		 * 允許讀取上層套件原始檔：前端以型別與 enum 引用 ../../lib/log-row
+		 */
+		fs: {
+			allow: ['..', '../..'],
+		},
+		/**
+		 * SSE 端點轉發至獨立的 Node 服務，其餘請求由 Vite 處理
+		 */
+		proxy: {
+			'/api': 'http://127.0.0.1:8787',
+		},
+	},
+});

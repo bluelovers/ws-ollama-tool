@@ -9,7 +9,7 @@
   "author": "",
   "sideEffects": false,
   "type": "commonjs",
-  "main": "index.js",
+  "main": "lib/loader",
   "scripts": {
     "coverage": "pnpm run test --coverage",
     "pretest": "node --run test:tsc:all && tsx ./test/scripts/collect-log-values.ts",
