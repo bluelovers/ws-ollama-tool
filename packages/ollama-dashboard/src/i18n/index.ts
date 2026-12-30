@@ -1,5 +1,6 @@
 import { createMemo, createSignal } from 'solid-js';
 import { flatten, resolveTemplate, translator } from '@solid-primitives/i18n';
+import { makePersisted } from '@solid-primitives/storage';
 import { dict as enDict } from './en';
 import type { I18nDict } from './en';
 import { dict as zhTWDict } from './zh-TW';
@@ -17,8 +18,10 @@ const dictionaries: Record<EnumLocale, I18nDict> = {
 	[EnumLocale.zhTW]: zhTWDict,
 };
 
-/** 目前語系 (Current Locale)：切換後所有 t() 呼叫端同步重新取值 */
-export const [locale, setLocale] = createSignal<EnumLocale>(EnumLocale.en);
+/** 目前語系 (Current Locale)：以 localStorage 記憶選擇，重載後沿用；切換後所有 t() 呼叫端同步重新取值 */
+export const [locale, setLocale] = makePersisted(createSignal<EnumLocale>(EnumLocale.en), {
+	name: 'ollama-dashboard.locale',
+});
 
 /** 攤平字典 (Flattened Dictionary)：以點分隔路徑 (Dot Path) 供 translator 查表，語系變更時重建 */
 const dict = createMemo(() => flatten(dictionaries[locale()]));
