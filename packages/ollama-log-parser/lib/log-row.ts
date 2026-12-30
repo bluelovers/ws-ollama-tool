@@ -13,6 +13,24 @@ import {
 	EnumOllamaLogSlogAttrKey,
 	EnumOllamaLogSlogLevel,
 } from './log-values';
+import {
+	ISegCellCount,
+	ISegClientAddress,
+	ISegCommitHash,
+	ISegDateSlash,
+	ISegHttpStatusCode,
+	ISegLatency,
+	ISegMemoryMiB,
+	ISegProgressRatio,
+	ISegSeconds,
+	ISegSourceLocation,
+	ISegThreadCount,
+	ISegTimeOfDay,
+	ISegTimestampRFC3339,
+	ISegTokenCount,
+	ISegTokensPerSecond,
+	ISegUrl,
+} from './types-seg';
 
 /** 日誌格式 (Log Kind)：已支援分析的行所屬格式 */
 export enum EnumOllamaLogKind
@@ -52,11 +70,11 @@ export interface IOllamaLogSlogRow extends IOllamaLogSupportedRow
 	/** 格式別 (Kind) */
 	kind: EnumOllamaLogKind.SLOG;
 	/** 時間戳 (Timestamp)，RFC3339 格式 */
-	time: string;
+	time: ISegTimestampRFC3339;
 	/** 日誌層級 (Level)，如 INFO；未收錄於列舉者以字串表示 */
 	level: EnumOllamaLogSlogLevel | (string & {});
 	/** 來源位置 (Source)，如 routes.go:2533 */
-	source: string;
+	source: ISegSourceLocation;
 	/** 訊息 (Message)，跳脫已還原 */
 	msg: string;
 	/** msg 之後的 key=value 屬性，引號已剝除、跳脫已還原；未收錄鍵以開放索引表示 */
@@ -69,15 +87,15 @@ export interface IOllamaLogGinRow extends IOllamaLogSupportedRow
 	/** 格式別 (Kind) */
 	kind: EnumOllamaLogKind.GIN;
 	/** 請求日期 (Date)，如 2026/12/23 */
-	date: string;
+	date: ISegDateSlash;
 	/** 請求時間 (Time)，如 22:39:52 */
-	time: string;
+	time: ISegTimeOfDay;
 	/** HTTP 狀態碼 (Status Code) */
-	status: number;
+	status: ISegHttpStatusCode;
 	/** 回應延遲 (Latency) 原始字串，如 48.38ms、1m10s */
-	latency: string;
+	latency: ISegLatency;
 	/** 用戶端位址 (Client Address) */
-	client: string;
+	client: ISegClientAddress;
 	/** HTTP 方法 (Method)，如 GET；未收錄方法以字串表示 */
 	method: EnumOllamaLogGinMethod | (string & {});
 	/** 請求路徑 (Path)；未收錄路徑以字串表示 */
@@ -143,13 +161,13 @@ export interface IOllamaLogLlamaPromptProcessingPayload
 	/** 負載型別 (Payload Kind) */
 	kind: EnumOllamaLogLlamaPayloadKind.PROMPT_PROCESSING;
 	/** 本批已處理 token 數 (Tokens) */
-	nTokens: number;
+	nTokens: ISegTokenCount;
 	/** 進度 (Progress)，0 至 1 */
-	progress: number;
+	progress: ISegProgressRatio;
 	/** 已耗時 (Elapsed)，秒 */
-	seconds: number;
+	seconds: ISegSeconds;
 	/** 處理速率 (Tokens per Second) */
-	tokensPerSecond: number;
+	tokensPerSecond: ISegTokensPerSecond;
 }
 
 /** operator() 的快取命中 (Cached Tokens) */
@@ -158,7 +176,7 @@ export interface IOllamaLogLlamaCachedTokensPayload
 	/** 負載型別 (Payload Kind) */
 	kind: EnumOllamaLogLlamaPayloadKind.CACHED_TOKENS;
 	/** 快取命中 token 數 (Cached Tokens) */
-	cachedTokens: number;
+	cachedTokens: ISegTokenCount;
 	/** 記憶體序列移除區間 (Memory Seq Rm)：起訖位置，end 表示至序列尾 */
 	memorySeqRm: {
 		/** 起始位置 (From) */
@@ -191,7 +209,7 @@ export interface IOllamaLogLlamaIndexerKvCachePayload
 	/** 負載型別 (Payload Kind) */
 	kind: EnumOllamaLogLlamaPayloadKind.INDEXER_KV_CACHE;
 	/** 快取大小 (Size)，單位為 cells */
-	size: number;
+	size: ISegCellCount;
 }
 
 /** common_params_print_info 的建置資訊 (Build Info) */
@@ -202,7 +220,7 @@ export interface IOllamaLogLlamaBuildInfoPayload
 	/** 建置編號 (Build) */
 	build: number;
 	/** 建置雜湊 (Commit Hash)，如 868803eb5 */
-	commit: string;
+	commit: ISegCommitHash;
 	/** 編譯器 (Compiler)，如 Clang 18.1.8 */
 	compiler: string;
 	/** 目標平台 (Platform)，如 Windows AMD64 */
@@ -226,9 +244,9 @@ export interface IOllamaLogLlamaDevice
 	/** 裝置名稱 (Device Name)，如 NVIDIA GeForce RTX 3080 Ti Laptop GPU */
 	name: string;
 	/** 記憶體總量 (Memory Total)，單位 MiB */
-	memoryTotal: number;
+	memoryTotal: ISegMemoryMiB;
 	/** 記憶體可用量 (Memory Free)，單位 MiB */
-	memoryFree: number;
+	memoryFree: ISegMemoryMiB;
 }
 
 /** device_info 區塊 (Device Info)：表頭列不含裝置，由後續裝置續行併入 */
@@ -246,11 +264,11 @@ export interface IOllamaLogLlamaSystemInfoPayload
 	/** 負載型別 (Payload Kind) */
 	kind: EnumOllamaLogLlamaPayloadKind.SYSTEM_INFO;
 	/** 目前執行緒數 (Threads) */
-	nThreads: number;
+	nThreads: ISegThreadCount;
 	/** 批次處理執行緒數 (Threads Batch) */
-	nThreadsBatch: number;
+	nThreadsBatch: ISegThreadCount;
 	/** 斜線後的系統執行緒總數 (Total Threads) */
-	nThreadsTotal: number;
+	nThreadsTotal: ISegThreadCount;
 	/** 旗標群組 (Group)，如 CPU；來源日誌未標示群組前綴時省略 */
 	group?: string;
 	/** 指令集旗標 (Feature Flags)：名稱 → 是否啟用 */
@@ -290,7 +308,7 @@ export interface IOllamaLogLlamaListeningPayload
 	/** 負載型別 (Payload Kind) */
 	kind: EnumOllamaLogLlamaPayloadKind.LISTENING;
 	/** 監聽位址 (Url)，如 http://localhost:61070 */
-	url: string;
+	url: ISegUrl;
 }
 
 /** slots 全數閒置 (Slots Idle)：無附加欄位，以負載型別標示事件 */
