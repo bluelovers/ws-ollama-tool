@@ -2,6 +2,7 @@ import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
 import type { IOllamaLogRow } from 'ollama-log-parser/lib/log/log-row';
 import { EnumOllamaLogKind } from 'ollama-log-parser/lib/log/log-row';
 import { t } from '../i18n';
+import { CollapsibleCard } from './CollapsibleCard';
 
 /** 最近日誌清單 (Log Feed) 型別 */
 export interface ILogFeedProps
@@ -55,8 +56,7 @@ export function LogFeed(props: ILogFeedProps)
 	);
 
 	return (
-		<article class="panel-card">
-			<h2 class="panel-title">{t('log.title')}</h2>
+		<CollapsibleCard storageKey="log.feed" title={t('log.title')}>
 			<div class="mb-2.5 flex flex-wrap items-center gap-2">
 				<input
 					type="search"
@@ -114,6 +114,6 @@ export function LogFeed(props: ILogFeedProps)
 					</For>
 				</ul>
 			</Show>
-		</article>
+		</CollapsibleCard>
 	);
 }

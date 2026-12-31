@@ -2,6 +2,7 @@ import { For, Show, createMemo } from 'solid-js';
 import type { IInferenceTask } from '../dashboard/log-extractors';
 import { t } from '../i18n';
 import { formatCount, formatDurationMs } from '../utils/format';
+import { CollapsibleCard } from './CollapsibleCard';
 
 /** 推論任務表格 (Tasks Table) 屬性 */
 export interface ITasksTableProps
@@ -26,8 +27,7 @@ export function TasksTable(props: ITasksTableProps)
 
 	return (
 		<Show when={list().length > 0}>
-			<article class="panel-card">
-				<h2 class="panel-title">{t('tasks.title')}</h2>
+			<CollapsibleCard storageKey="tasks.table" title={t('tasks.title')}>
 				<div class="overflow-x-auto">
 					<table class="w-full border-collapse text-left text-xs">
 						<thead>
@@ -101,7 +101,7 @@ export function TasksTable(props: ITasksTableProps)
 						</tbody>
 					</table>
 				</div>
-			</article>
+			</CollapsibleCard>
 		</Show>
 	);
 }

@@ -191,16 +191,19 @@ export default function App()
 
 			<section class="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3">
 				<StatCard
+					storageKey="stats.events"
 					title={t('stats.eventsReceived')}
 					value={() => formatCount(state.received)}
 					hint={eventsHint}
 				/>
 				<StatCard
+					storageKey="stats.requests"
 					title={t('stats.requests')}
 					value={() => formatCount(totalRequests())}
 					hint={requestsHint}
 				/>
 				<StatCard
+					storageKey="stats.prompt"
 					title={t('stats.promptProcessed')}
 					value={() => state.insights.promptTokens > 0
 						? t('stats.tokensUnit', { count: formatCount(state.insights.promptTokens) })
@@ -214,6 +217,7 @@ export default function App()
 					}}
 				/>
 				<StatCard
+					storageKey="stats.genSpeed"
 					title={t('stats.generationSpeed')}
 					value={() =>
 					{
@@ -229,6 +233,7 @@ export default function App()
 					}}
 				/>
 				<StatCard
+					storageKey="stats.ctx"
 					title={t('stats.contextUsage')}
 					value={() => state.insights.peakCachedTokens > 0
 						? t('stats.tokensUnit', { count: formatCount(state.insights.peakCachedTokens) })
@@ -236,6 +241,7 @@ export default function App()
 					hint={ctxHint}
 				/>
 				<StatCard
+					storageKey="stats.latest"
 					title={t('stats.latestLog')}
 					value={() => state.latest ? state.latest.timeLabel : t('stats.noData')}
 					hint={() => state.latest ? summarizeRow(state.latest.row) : undefined}
@@ -246,6 +252,7 @@ export default function App()
 
 			<section class="grid grid-cols-[repeat(auto-fit,minmax(340px,1fr))] gap-3">
 				<MetricChart
+					storageKey="charts.promptRate"
 					title={t('charts.promptRate')}
 					type="line"
 					formatValue={(value) => `${value.toFixed(1)} tok/s`}
@@ -261,6 +268,7 @@ export default function App()
 					})}
 				/>
 				<MetricChart
+					storageKey="charts.latency"
 					title={t('charts.latency')}
 					type="line"
 					formatValue={(value) => formatDurationMs(value)}
@@ -305,6 +313,7 @@ export default function App()
 					}}
 				/>
 				<MetricChart
+					storageKey="charts.byStatus"
 					title={t('charts.byStatus')}
 					type="bar"
 					data={() =>

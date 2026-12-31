@@ -2,6 +2,7 @@ import { For, Show, createMemo } from 'solid-js';
 import type { ILogInsights } from '../dashboard/insights';
 import { t } from '../i18n';
 import { formatCount, formatMiB } from '../utils/format';
+import { CollapsibleCard } from './CollapsibleCard';
 
 /** 硬體與模型面板 (Hardware & Model Panel) 屬性 */
 export interface IHardwarePanelProps
@@ -111,8 +112,7 @@ export function HardwarePanel(props: IHardwarePanelProps)
 	return (
 		<Show when={hasModel() || hasMemory()}>
 			<section class="grid grid-cols-[repeat(auto-fit,minmax(320px,1fr))] gap-3">
-				<article class="panel-card">
-					<h2 class="panel-title">{t('hardware.modelTitle')}</h2>
+				<CollapsibleCard storageKey="hardware.model" title={t('hardware.modelTitle')}>
 					<Show
 						when={hasModel()}
 						fallback={<p class="m-0 text-xs text-muted">{t('hardware.noModel')}</p>}
@@ -198,10 +198,9 @@ export function HardwarePanel(props: IHardwarePanelProps)
 							</Show>
 						</div>
 					</Show>
-				</article>
+				</CollapsibleCard>
 
-				<article class="panel-card">
-					<h2 class="panel-title">{t('hardware.memoryTitle')}</h2>
+				<CollapsibleCard storageKey="hardware.memory" title={t('hardware.memoryTitle')}>
 					<div class="flex flex-col gap-3">
 						<Show when={vramSegments().length > 0}>
 							<div class="flex flex-col gap-1.5">
@@ -288,7 +287,7 @@ export function HardwarePanel(props: IHardwarePanelProps)
 							</p>
 						</Show>
 					</div>
-				</article>
+				</CollapsibleCard>
 			</section>
 		</Show>
 	);

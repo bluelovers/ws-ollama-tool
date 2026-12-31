@@ -4,10 +4,13 @@ import { Chart } from 'chart.js';
 import type { ChartData, ChartType } from 'chart.js';
 import '../charts/chart-setup';
 import { t } from '../i18n';
+import { CollapsibleCard } from './CollapsibleCard';
 
 /** 圖表面板 (Chart Panel) 型別：標題與資料以函式延遲求值以配合響應式更新 */
 export interface IMetricChartProps
 {
+	/** 收合狀態儲存鍵 (Storage Key)：各面板固定識別字，不隨語系文案變動 */
+	storageKey: string;
 	/** 面板標題 (Title) */
 	title: string;
 	/** 圖表型別 (Chart Type)，取自 Chart.js 自身的型別契約 */
@@ -119,13 +122,7 @@ export function MetricChart(props: IMetricChartProps)
 	};
 
 	return (
-		<article class="panel-card">
-			<div class="mb-2 flex items-center justify-between gap-2">
-				<h2 class="panel-title m-0">{props.title}</h2>
-				<Show when={props.headerExtra}>
-					<div class="flex items-center gap-1">{props.headerExtra}</div>
-				</Show>
-			</div>
+		<CollapsibleCard storageKey={props.storageKey} title={props.title} headerExtra={props.headerExtra}>
 			{/** Chart.js 的 responsive 繪圖需要具備高度的定位父層，否則 canvas 高度為 0 */}
 			<div class="relative h-[220px]">
 				<canvas ref={canvas} role="img" aria-label={`${props.title}. ${summary()}`} />
@@ -135,6 +132,6 @@ export function MetricChart(props: IMetricChartProps)
 					</div>
 				</Show>
 			</div>
-		</article>
+		</CollapsibleCard>
 	);
 }

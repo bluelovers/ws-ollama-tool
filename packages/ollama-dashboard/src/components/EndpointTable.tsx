@@ -2,6 +2,7 @@ import { For, Show, createMemo } from 'solid-js';
 import type { IEndpointStats } from '../dashboard/insights';
 import { t } from '../i18n';
 import { formatDurationMs } from '../utils/format';
+import { CollapsibleCard } from './CollapsibleCard';
 
 /** 端點統計表 (Endpoint Table) 屬性 */
 export interface IEndpointTableProps
@@ -25,8 +26,7 @@ export function EndpointTable(props: IEndpointTableProps)
 
 	return (
 		<Show when={rows().length > 0}>
-			<article class="panel-card">
-				<h2 class="panel-title">{t('endpoints.title')}</h2>
+			<CollapsibleCard storageKey="endpoints.table" title={t('endpoints.title')}>
 				<div class="overflow-x-auto">
 					<table class="w-full border-collapse text-left text-xs">
 						<thead>
@@ -73,7 +73,7 @@ export function EndpointTable(props: IEndpointTableProps)
 						</tbody>
 					</table>
 				</div>
-			</article>
+			</CollapsibleCard>
 		</Show>
 	);
 }

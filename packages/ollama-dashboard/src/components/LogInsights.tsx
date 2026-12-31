@@ -8,6 +8,7 @@ import {
 	type ILogInsights,
 } from '../dashboard/insights';
 import { formatCount, formatDurationMs } from '../utils/format';
+import { CollapsibleCard } from './CollapsibleCard';
 
 /** 日誌洞察面板 (Log Insights Panel) 型別 */
 export interface ILogInsightsProps
@@ -259,8 +260,7 @@ export function LogInsights(props: ILogInsightsProps)
 		|| ruleMap().size > 0);
 
 	return (
-		<article class="panel-card">
-			<h2 class="panel-title">{t('insights.title')}</h2>
+		<CollapsibleCard storageKey="insights.panel" title={t('insights.title')}>
 			<Show
 				when={hasAnyContent()}
 				fallback={<p class="text-[13px] text-muted">{t('insights.empty')}</p>}
@@ -331,6 +331,6 @@ export function LogInsights(props: ILogInsightsProps)
 					<InsightSection title={t('insights.sectionBreakdown')} keys={__BREAKDOWN_KEYS} insights={props.insights} />
 				</div>
 			</Show>
-		</article>
+		</CollapsibleCard>
 	);
 }
