@@ -76,7 +76,183 @@
 			"sched.go:803",
 			"server.go:108",
 			"types.go:32"
-		]
+		],
+		"msgs": [
+			"Listening on [::]:11434 (version 0.40.25)",
+			"Listening on [::]:11434 (version 0.40.26)",
+			"Ollama cloud disabled: false",
+			"aborting completion request due to client closing the connection",
+			"disabling mmap for llama-server load by default",
+			"disabling multimodal projector offload",
+			"discovering available GPUs...",
+			"dropping integrated GPU; to enable, set OLLAMA_IGPU_ENABLE=1",
+			"failure during llama-server GPU discovery",
+			"gpu memory",
+			"inference compute",
+			"llama-server GPU discovery watchdog timed out",
+			"llama-server discovery: timed out waiting for server startup",
+			"llama-server started in 21.37 seconds",
+			"llama-server started in 21.39 seconds",
+			"llama-server started in 21.85 seconds",
+			"llama-server started in 22.36 seconds",
+			"llama-server started in 22.60 seconds",
+			"llama-server started in 22.63 seconds",
+			"llama-server started in 25.13 seconds",
+			"llama-server started in 25.37 seconds",
+			"llama-server started in 25.38 seconds",
+			"llama-server started in 25.89 seconds",
+			"llama-server started in 31.95 seconds",
+			"llama-server started in 34.49 seconds",
+			"llama-server started in 34.50 seconds",
+			"llama-server started in 38.79 seconds",
+			"llama-server started in 58.28 seconds",
+			"loaded runners",
+			"loading model via llama-server",
+			"model recommendations cache sleep scheduled",
+			"qwen tool call parsing failed",
+			"qwen3.5 tool call parsing failed",
+			"server config",
+			"starting llama-server",
+			"system memory",
+			"template selection",
+			"total blobs: 11",
+			"total blobs: 19",
+			"total unused blobs removed: 0",
+			"unable to refresh free memory, using old values",
+			"using llama-server for model",
+			"vram-based default context",
+			"waiting for llama-server to become available",
+			"waiting for llama-server to start responding"
+		],
+		"msgAttrKeys": {
+			"Listening on [::]:11434 (version 0.40.25)": [],
+			"Listening on [::]:11434 (version 0.40.26)": [],
+			"Ollama cloud disabled: false": [],
+			"aborting completion request due to client closing the connection": [],
+			"disabling mmap for llama-server load by default": [
+				"model",
+				"reason"
+			],
+			"disabling multimodal projector offload": [
+				"model",
+				"projector",
+				"reason"
+			],
+			"discovering available GPUs...": [],
+			"dropping integrated GPU; to enable, set OLLAMA_IGPU_ENABLE=1": [
+				"compute",
+				"description",
+				"id",
+				"library",
+				"name",
+				"pci_id"
+			],
+			"failure during llama-server GPU discovery": [
+				"OLLAMA_LIBRARY_PATH",
+				"detail",
+				"error",
+				"extra_envs"
+			],
+			"gpu memory": [
+				"available",
+				"free",
+				"id",
+				"library",
+				"minimum",
+				"overhead"
+			],
+			"inference compute": [
+				"available",
+				"compute",
+				"description",
+				"driver",
+				"filter_id",
+				"id",
+				"libdirs",
+				"library",
+				"name",
+				"pci_id",
+				"total",
+				"type"
+			],
+			"llama-server GPU discovery watchdog timed out": [
+				"OLLAMA_LIBRARY_PATH",
+				"error",
+				"extra_envs"
+			],
+			"llama-server discovery: timed out waiting for server startup": [
+				"error",
+				"libDirs",
+				"lines_captured"
+			],
+			"llama-server started in 21.37 seconds": [],
+			"llama-server started in 21.39 seconds": [],
+			"llama-server started in 21.85 seconds": [],
+			"llama-server started in 22.36 seconds": [],
+			"llama-server started in 22.60 seconds": [],
+			"llama-server started in 22.63 seconds": [],
+			"llama-server started in 25.13 seconds": [],
+			"llama-server started in 25.37 seconds": [],
+			"llama-server started in 25.38 seconds": [],
+			"llama-server started in 25.89 seconds": [],
+			"llama-server started in 31.95 seconds": [],
+			"llama-server started in 34.49 seconds": [],
+			"llama-server started in 34.50 seconds": [],
+			"llama-server started in 38.79 seconds": [],
+			"llama-server started in 58.28 seconds": [],
+			"loaded runners": [
+				"count"
+			],
+			"loading model via llama-server": [
+				"model"
+			],
+			"model recommendations cache sleep scheduled": [
+				"consecutive_failures",
+				"wait"
+			],
+			"qwen tool call parsing failed": [
+				"error"
+			],
+			"qwen3.5 tool call parsing failed": [
+				"error"
+			],
+			"server config": [
+				"env"
+			],
+			"starting llama-server": [
+				"cmd"
+			],
+			"system memory": [
+				"free",
+				"free_swap",
+				"total"
+			],
+			"template selection": [
+				"chat_template",
+				"go_template",
+				"harmony",
+				"model",
+				"parser",
+				"renderer",
+				"renderer_parser",
+				"selected"
+			],
+			"total blobs: 11": [],
+			"total blobs: 19": [],
+			"total unused blobs removed: 0": [],
+			"unable to refresh free memory, using old values": [],
+			"using llama-server for model": [
+				"model"
+			],
+			"vram-based default context": [
+				"default_num_ctx",
+				"total_vram"
+			],
+			"waiting for llama-server to become available": [
+				"status"
+			],
+			"waiting for llama-server to start responding": []
+		}
 	},
 	"gin": {
 		"methods": [

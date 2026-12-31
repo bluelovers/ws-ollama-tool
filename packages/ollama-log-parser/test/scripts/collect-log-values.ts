@@ -56,6 +56,10 @@ interface ILogValueCache {
 		attrKeys: EnumOllamaLogSlogAttrKey[];
 		/** source 來源位置 (Source) 集合，如 routes.go:2533 */
 		sources: string[];
+		/** 訊息 (Msg) 集合 */
+		msgs: string[];
+		/** 各訊息攜帶的屬性鍵 (Msg Attr Keys)：msg → 該 msg 出現的 attrKey 集合 */
+		msgAttrKeys: Record<string, EnumOllamaLogSlogAttrKey[]>;
 	};
 	/** GIN 存取日誌 (Access Log) 收集 */
 	gin: {
@@ -126,6 +130,29 @@ function unionSorted(...collections: Array<Iterable<string> | undefined>): strin
 }
 
 /**
+ * 合併各 msg 的屬性鍵 (Msg Attr Keys)：鍵取既有與本次的聯集並排序，
+ * 值逐鍵取聯集排序，使既有快取不因本次未出現而流失
+ *
+ * @param existing - 既有快取的 msg → attrKey 集合
+ * @param collected - 本次收集的 msg → attrKey 集合
+ * @returns 合併後的 msg → attrKey 集合
+ */
+function mergeMsgAttrKeys(
+	existing: Record<string, EnumOllamaLogSlogAttrKey[]> | undefined,
+	collected: Map<string, Set<string>>,
+): Record<string, EnumOllamaLogSlogAttrKey[]>
+{
+	const merged: Record<string, EnumOllamaLogSlogAttrKey[]> = {};
+
+	for (const msg of [...new Set([...Object.keys(existing ?? {}), ...collected.keys()])].sort())
+	{
+		merged[msg] = unionSorted(existing?.[msg], collected.get(msg)) as EnumOllamaLogSlogAttrKey[];
+	}
+
+	return merged;
+}
+
+/**
  * 將樣本中的使用者環境路徑與機密值替換為佔位符 (Placeholder)：
  * 路徑先匹配較長的 AppData\\Local 前綴再匹配使用者目錄（[\\]+ 涵蓋單／雙反斜線）；
  * hash 與 token 以特徵模式取代，防止意外洩漏
@@ -188,6 +215,8 @@ async function main(): Promise<void>
 	const levels = new Set<string>();
 	const attrKeys = new Set<string>();
 	const sources = new Set<string>();
+	const msgs = new Set<string>();
+	const msgAttrKeys = new Map<string, Set<string>>();
 	const methods = new Set<string>();
 	const paths = new Set<string>();
 	const statuses = new Set<string>();
@@ -248,9 +277,20 @@ async function main(): Promise<void>
 				{
 					levels.add(row.level);
 					sources.add(row.source);
+					msgs.add(row.msg);
+
+					/** 各 msg 攜帶的屬性鍵以 msg 為鍵彙整，供逐訊息比對其屬性結構 */
+					let msgKeys = msgAttrKeys.get(row.msg);
+					if (!msgKeys)
+					{
+						msgKeys = new Set<string>();
+						msgAttrKeys.set(row.msg, msgKeys);
+					}
+
 					for (const key of Object.keys(row.attrs))
 					{
 						attrKeys.add(key);
+						msgKeys.add(key);
 					}
 					break;
 				}
@@ -393,6 +433,8 @@ async function main(): Promise<void>
 			levels: unionSorted(existing?.slog?.levels, levels) as EnumOllamaLogSlogLevel[],
 			attrKeys: unionSorted(existing?.slog?.attrKeys, attrKeys) as EnumOllamaLogSlogAttrKey[],
 			sources: unionSorted(existing?.slog?.sources, sources),
+			msgs: unionSorted(existing?.slog?.msgs, msgs),
+			msgAttrKeys: mergeMsgAttrKeys(existing?.slog?.msgAttrKeys, msgAttrKeys),
 		},
 		gin: {
 			methods: unionSorted(existing?.gin?.methods, methods) as EnumOllamaLogGinMethod[],
@@ -440,7 +482,7 @@ async function main(): Promise<void>
 	console.log(`cache written: ${__CACHE_FILE}`);
 	console.log(`samples written: ${__SAMPLE_DIR} (${Object.entries(sampleState.rows).map(([kind, rows]) => `${kind}=${rows.length}`).join(', ')})`);
 	console.log(`sample counts: ${Object.entries(sampleState.counts).map(([kind, count]) => `${kind}=${count}`).join(', ')}`);
-	console.log(`slog: ${cache.slog.levels.length} levels, ${cache.slog.attrKeys.length} attrKeys, ${cache.slog.sources.length} sources`);
+	console.log(`slog: ${cache.slog.levels.length} levels, ${cache.slog.attrKeys.length} attrKeys, ${cache.slog.sources.length} sources, ${cache.slog.msgs.length} msgs, ${Object.keys(cache.slog.msgAttrKeys).length} msgAttrKeys`);
 	console.log(`gin: ${cache.gin.methods.length} methods, ${cache.gin.paths.length} paths, ${cache.gin.statuses.length} statuses`);
 	console.log(`llama: ${cache.llama.prefixes.length} prefixes, ${cache.llama.payloadKinds.length} payloadKinds`);
 	console.log(`llama payload: ${cache.llama.groups.length} groups, ${cache.llama.flags.length} flags, ${cache.llama.kwargs.length} kwargs, ${cache.llama.deviceIds.length} deviceIds, ${cache.llama.deviceNames.length} deviceNames, ${cache.llama.commits.length} commits, ${cache.llama.compilers.length} compilers, ${cache.llama.platforms.length} platforms`);
