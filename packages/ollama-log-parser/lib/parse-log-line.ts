@@ -1,6 +1,7 @@
 import {
 	EnumOllamaLogKind,
 	EnumOllamaLogLlamaPayloadKind,
+	EnumOllamaLogMsgKind,
 	IOllamaLogGinRow,
 	IOllamaLogLlamaComponent,
 	IOllamaLogLlamaPayload,
@@ -8,6 +9,7 @@ import {
 	IOllamaLogLlamaSlot,
 	IOllamaLogParamsRow,
 	IOllamaLogRow,
+	IOllamaLogSlogMsgState,
 	IOllamaLogSlogRow,
 } from './log-row';
 
@@ -16,6 +18,82 @@ const SLOG_HEAD_PATTERN = /^time=(?<time>\S+)\s+level=(?<level>\S+)\s+source=(?<
 
 /** slog 屬性 (Attribute)：key=value，value 可為引號包裹（內含空白）或連續非空白 */
 const SLOG_ATTR_PATTERN = /(?<key>\w+)=(?<value>"(?:[^"\\]|\\.)*"|[^\s"]+)/g;
+
+/** 狀態型的唯一骨架 (State)：僅 `鍵: 值` 形態，以第一個 `: ` 分隔 */
+const SLOG_MSG_STATE_PATTERN = /^(?<key>.+?): (?<value>.+)$/;
+
+/**
+ * 訊息骨架 (Msg Skeleton)：依序比對，命中者產出訊息種類與狀態拆解——
+ * 具名群組 key 為骨架固定文字（狀態型 `鍵: 值` 的 key 即訊息中的實際鍵）、
+ * value 為可替換槽位；樣式型與狀態型皆產出 { key, value }，事件型與訊息型無拆解
+ */
+const SLOG_MSG_SKELETONS: ReadonlyArray<{
+	/** 該骨架所屬的訊息種類 (Msg Kind) */
+	kind: EnumOllamaLogMsgKind;
+	/** 骨架模式：具名群組 key / value 分別擷取固定文字與可替換槽位 */
+	pattern: RegExp;
+}> = [
+	/** 樣式型：`<模型> tool call parsing failed`，如 qwen / qwen3.5 */
+	{ kind: EnumOllamaLogMsgKind.PATTERN, pattern: /^(?<value>.+) (?<key>tool call parsing failed)$/ },
+	/** 樣式型：`waiting for llama-server to <動作>`，如 become available / start responding */
+	{ kind: EnumOllamaLogMsgKind.PATTERN, pattern: /^(?<key>waiting for llama-server to) (?<value>.+)$/ },
+	/** 樣式型：`discovering available <對象>...` */
+	{ kind: EnumOllamaLogMsgKind.PATTERN, pattern: /^(?<key>discovering available) (?<value>.+)\.\.\.$/ },
+	/** 樣式型：`<事件> in <時長> <單位>`，如 llama-server started in 21.37 seconds */
+	{ kind: EnumOllamaLogMsgKind.PATTERN, pattern: /^(?<key>llama-server started in) (?<value>\d+(?:\.\d+)? \w+)$/ },
+	/** 樣式型：`Listening on <位址> (version <版本>)`，位址與版本為槽位 */
+	{ kind: EnumOllamaLogMsgKind.PATTERN, pattern: /^(?<key>Listening on) (?<value>.+)$/ },
+	/** 狀態型：僅 `鍵: 值` 形態，key 即訊息中的實際鍵，值可為布林、數值或狀態描述 */
+	{ kind: EnumOllamaLogMsgKind.STATE, pattern: SLOG_MSG_STATE_PATTERN },
+];
+
+/** 監聽事件型 subject 的已知訊息 (Subject Msgs)：事件主題為固定名稱、本身不含可替換字詞 */
+const SLOG_SUBJECT_MSGS: ReadonlySet<string> = new Set([
+	'gpu memory',
+	'inference compute',
+	'loaded runners',
+	'loading model via llama-server',
+	'model recommendations cache sleep scheduled',
+	'server config',
+	'starting llama-server',
+	'system memory',
+	'template selection',
+	'using llama-server for model',
+	'vram-based default context',
+]);
+
+/**
+ * 解析訊息種類與狀態拆解 (Msg Kind & State)：依骨架順序比對，
+ * 命中者回傳種類與 key/value；無骨架命中時以已知事件主題集合判定，
+ * 皆不符者為訊息型且無拆解
+ *
+ * @param msg - 跳脫已還原的訊息原文
+ * @returns 訊息種類與可選的狀態拆解
+ */
+function resolveSlogMsg(msg: string): { kind: EnumOllamaLogMsgKind, msgState?: IOllamaLogSlogMsgState }
+{
+	for (const skeleton of SLOG_MSG_SKELETONS)
+	{
+		const groups = skeleton.pattern.exec(msg)?.groups;
+		if (groups)
+		{
+			return {
+				kind: skeleton.kind,
+				msgState: {
+					key: groups['key'],
+					value: groups['value'],
+				},
+			};
+		}
+	}
+
+	if (SLOG_SUBJECT_MSGS.has(msg))
+	{
+		return { kind: EnumOllamaLogMsgKind.SUBJECT };
+	}
+
+	return { kind: EnumOllamaLogMsgKind.MESSAGE };
+}
 
 /** GIN 存取日誌 (Access Log)：[GIN] 日期 - 時間 | 狀態碼 | 延遲 | 用戶端 | 方法 路徑 */
 const GIN_PATTERN = /^\[GIN\]\s+(?<date>\S+)\s+-\s+(?<time>\S+)\s+\|\s+(?<status>\d+)\s+\|\s+(?<latency>\S+)\s+\|\s+(?<client>\S+)\s+\|\s+(?<method>\S+)\s+"(?<path>[^"]*)"\s*$/;
@@ -133,6 +211,11 @@ function parseSlogRow(input: string): IOllamaLogSlogRow | undefined
 		attrs[groups['key']] = unquoteSlogValue(groups['value']);
 	}
 
+	const msg = unquoteSlogValue(msgToken);
+
+	/** 樣式型與狀態型產出 key/value 拆解，事件型與訊息型僅有種類 */
+	const { kind: msgKind, msgState } = resolveSlogMsg(msg);
+
 	return {
 		supported: true,
 		kind: EnumOllamaLogKind.SLOG,
@@ -140,7 +223,9 @@ function parseSlogRow(input: string): IOllamaLogSlogRow | undefined
 		time,
 		level,
 		source,
-		msg: unquoteSlogValue(msgToken),
+		msg,
+		msgKind,
+		...(msgState && { msgState }),
 		attrs,
 	};
 }

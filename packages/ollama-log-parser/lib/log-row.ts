@@ -64,6 +64,28 @@ export interface IOllamaLogSupportedRow extends IOllamaLogRowBase
 	supported: true;
 }
 
+/** slog 訊息種類 (Msg Kind)：依已知訊息對照表分類的訊息結構類別 */
+export enum EnumOllamaLogMsgKind
+{
+	/** 監聽事件型 (Subject)：事件主題，值由 attrs 承載 */
+	SUBJECT = 'subject',
+	/** 狀態值型 (State)：僅 `鍵: 值` 形態，key 為訊息中的實際鍵 */
+	STATE = 'state',
+	/** 樣式型 (Pattern)：樣式固定、部分字詞可替換（模型名、動作、時長、位址版本等） */
+	PATTERN = 'pattern',
+	/** 訊息型 (Message)：一般敘述訊息 */
+	MESSAGE = 'message',
+}
+
+/** slog 訊息拆解 (Msg State)：狀態型與樣式型的 key/value 結構化結果 */
+export interface IOllamaLogSlogMsgState
+{
+	/** 固定文字鍵 (Key)：狀態型為訊息中的實際鍵（如 total blobs），樣式型為骨架固定文字（如 llama-server started in） */
+	key: string;
+	/** 可替換槽位 (Value)：狀態型為狀態值（如 11、timed out waiting for server startup），樣式型為槽位（如 21.37 seconds、qwen、GPUs） */
+	value: string;
+}
+
 /** Ollama slog 結構化日誌列 */
 export interface IOllamaLogSlogRow extends IOllamaLogSupportedRow
 {
@@ -77,6 +99,10 @@ export interface IOllamaLogSlogRow extends IOllamaLogSupportedRow
 	source: ISegSourceLocation;
 	/** 訊息 (Message)，跳脫已還原 */
 	msg: string;
+	/** 訊息種類 (Msg Kind)：樣式型與狀態型以骨架模式判定（涵蓋可替換字詞與變動值）、事件主題以已知集合列舉，其餘為訊息型 (Message) */
+	msgKind: EnumOllamaLogMsgKind;
+	/** 訊息拆解 (Msg State)：狀態型與樣式型才有（key/value）；事件型與訊息型省略此欄位 */
+	msgState?: IOllamaLogSlogMsgState;
 	/** msg 之後的 key=value 屬性，引號已剝除、跳脫已還原；未收錄鍵以開放索引表示 */
 	attrs: Partial<Record<EnumOllamaLogSlogAttrKey, string>> & Record<string, string>;
 }

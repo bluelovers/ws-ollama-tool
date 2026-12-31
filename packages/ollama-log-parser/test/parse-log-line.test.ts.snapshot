@@ -224,6 +224,7 @@ exports[`parseOllamaLogLine > slog 行拆出固定四鍵與屬性 1`] = `
     "level": "INFO",
     "source": "llama_server.go:580",
     "msg": "starting llama-server",
+    "msgKind": "subject",
     "attrs": {
       "cmd": "<user_home>\\\\AppData",
       "model": "<user_home>\\\\.ollama",
