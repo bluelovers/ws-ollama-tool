@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { describe, test } from 'node:test';
-import { EnumOllamaLogKind } from '../lib/log-row';
-import { parseOllamaLogLine } from '../lib/parse-log-line';
+import { EnumOllamaLogKind } from '../lib/log/log-row';
+import { parseOllamaLogLine } from '../lib/log/parse-log-line';
 
 /** 測試用 slog 行：含引號跳脫值 (Escape) 與裸屬性值 */
 const __SLOG_LINE = 'time=2026-12-23T22:40:00.014+08:00 level=INFO source=llama_server.go:580 msg="starting llama-server" cmd="<user_home>\\\\AppData" model=<user_home>\\.ollama reason=windows_cuda';

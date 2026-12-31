@@ -2,7 +2,7 @@
 import { before, describe, test } from 'node:test';
 import { join } from 'path';
 import { __ROOT_WS_TEST } from '../../../__root_ws';
-import { EnumOllamaLogKind, EnumOllamaLogLlamaPayloadKind, IOllamaLogLlamaSamplerParamsPayload, IOllamaLogRow } from '../lib/log-row';
+import { EnumOllamaLogKind, EnumOllamaLogLlamaPayloadKind, IOllamaLogLlamaSamplerParamsPayload, IOllamaLogRow } from '../lib/log/log-row';
 import { ollamaLogLoader } from '../lib/loader';
 
 /** 整合測試用的日誌檔 (Fixture)：workspace 測試目錄下的 server-5.log */

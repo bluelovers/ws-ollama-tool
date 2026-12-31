@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import TailFile from '@logdna/tail-file';
-import { IOllamaLogRow } from '../../lib/log-row';
+import { IOllamaLogRow } from '../../lib/log/log-row';
 import { ollamaLogLoader } from '../../lib/loader';
 
 /** 目標日誌 (Target Log)：Ollama 伺服器持續寫入的伺服器日誌路徑 */

@@ -5,8 +5,8 @@ import {
 	EnumOllamaLogKind,
 	EnumOllamaLogLlamaPayloadKind,
 	IOllamaLogRow,
-} from './log-row';
-import { parseOllamaLogLine, parseOllamaLogParams } from './parse-log-line';
+} from './log/log-row';
+import { parseOllamaLogLine, parseOllamaLogParams } from './log/parse-log-line';
 
 /** 分析執行期狀態 (Runtime State)：記錄目前所屬列，供續行判斷與併入 */
 type IAnalyzeRuntime = {

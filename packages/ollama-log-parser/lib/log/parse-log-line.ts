@@ -12,6 +12,7 @@ import {
 	IOllamaLogSlogMsgState,
 	IOllamaLogSlogRow,
 } from './log-row';
+import { newReadonlySet } from '../types/types-helper';
 
 /** slog 行開頭 (Head)：固定順序的 time= level= source= msg= 四個鍵 */
 const SLOG_HEAD_PATTERN = /^time=(?<time>\S+)\s+level=(?<level>\S+)\s+source=(?<source>\S+)\s+msg=(?<msgToken>"(?:[^"\\]|\\.)*"|\S+)/;
@@ -48,7 +49,7 @@ const SLOG_MSG_SKELETONS: ReadonlyArray<{
 ];
 
 /** 監聽事件型 subject 的已知訊息 (Subject Msgs)：事件主題為固定名稱、本身不含可替換字詞 */
-const SLOG_SUBJECT_MSGS: ReadonlySet<string> = new Set([
+const SLOG_SUBJECT_MSGS = newReadonlySet([
 	'gpu memory',
 	'inference compute',
 	'loaded runners',
@@ -60,7 +61,7 @@ const SLOG_SUBJECT_MSGS: ReadonlySet<string> = new Set([
 	'template selection',
 	'using llama-server for model',
 	'vram-based default context',
-]);
+] as const);
 
 /**
  * 解析訊息種類與狀態拆解 (Msg Kind & State)：依骨架順序比對，
@@ -87,7 +88,7 @@ function resolveSlogMsg(msg: string): { kind: EnumOllamaLogMsgKind, msgState?: I
 		}
 	}
 
-	if (SLOG_SUBJECT_MSGS.has(msg))
+	if (SLOG_SUBJECT_MSGS.has(msg as any))
 	{
 		return { kind: EnumOllamaLogMsgKind.SUBJECT };
 	}

@@ -4,7 +4,7 @@ import { join } from 'path';
 import { globStream, Options } from 'fast-glob';
 import { __ROOT_WS_TEST } from '../../../../__root_ws';
 import { __TEST_CACHE, __TEST_TEMP } from '../__root';
-import { EnumOllamaLogKind, EnumOllamaLogLlamaPayloadKind, IOllamaLogLlamaRow, IOllamaLogRow } from '../../lib/log-row';
+import { EnumOllamaLogKind, EnumOllamaLogLlamaPayloadKind, IOllamaLogLlamaRow, IOllamaLogRow } from '../../lib/log/log-row';
 import {
 	EnumOllamaLogDeviceId,
 	EnumOllamaLogGinMethod,
@@ -16,7 +16,7 @@ import {
 	EnumOllamaLogSystemInfoFlag,
 	EnumOllamaLogSystemInfoGroup,
 	EnumOllamaLogTemplateKwarg,
-} from '../../lib/log-values';
+} from '../../lib/log/log-values';
 import { ollamaLogLoader } from '../../lib/loader';
 
 /** 收集來源目錄 (Source Dir)：workspace 測試目錄下的 temp，*.log 所在處 */
@@ -109,9 +109,9 @@ interface ILogValueCache {
  * @param collections - 既有快取值與本次收集值
  * @returns 排序後的聯集陣列
  */
-function unionSorted(...collections: Array<Iterable<string> | undefined>): string[]
+function unionSorted<T>(...collections: Array<Iterable<T> | undefined>): T[]
 {
-	const merged = new Set<string>();
+	const merged = new Set<T>();
 
 	for (const collection of collections)
 	{

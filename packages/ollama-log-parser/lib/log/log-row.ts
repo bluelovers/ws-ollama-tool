@@ -30,7 +30,7 @@ import {
 	ISegTokenCount,
 	ISegTokensPerSecond,
 	ISegUrl,
-} from './types-seg';
+} from '../types/types-seg';
 
 /** 日誌格式 (Log Kind)：已支援分析的行所屬格式 */
 export enum EnumOllamaLogKind
