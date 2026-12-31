@@ -14,3 +14,5 @@ export function newReadonlyMap<K, V>(value: Iterable<[K, V]>): ReadonlyMap<K, V>
 {
 	return new Map(value);
 }
+
+export type IValueOfSet<T> = T extends Set<infer U> ? U : never;

@@ -12,7 +12,7 @@ import {
 	IOllamaLogSlogMsgState,
 	IOllamaLogSlogRow,
 } from './log-row';
-import { newReadonlySet } from '../types/types-helper';
+import { IValueOfSet, newReadonlySet } from '../types/types-helper';
 
 /** slog 行開頭 (Head)：固定順序的 time= level= source= msg= 四個鍵 */
 const SLOG_HEAD_PATTERN = /^time=(?<time>\S+)\s+level=(?<level>\S+)\s+source=(?<source>\S+)\s+msg=(?<msgToken>"(?:[^"\\]|\\.)*"|\S+)/;
@@ -62,6 +62,8 @@ const SLOG_SUBJECT_MSGS = newReadonlySet([
 	'using llama-server for model',
 	'vram-based default context',
 ] as const);
+
+export type ISlogSubjectMsg = IValueOfSet<typeof SLOG_SUBJECT_MSGS>;
 
 /**
  * 解析訊息種類與狀態拆解 (Msg Kind & State)：依骨架順序比對，

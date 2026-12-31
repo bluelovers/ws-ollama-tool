@@ -31,6 +31,7 @@ import {
 	ISegTokensPerSecond,
 	ISegUrl,
 } from '../types/types-seg';
+import { ISlogSubjectMsg } from './parse-log-line';
 
 /** 日誌格式 (Log Kind)：已支援分析的行所屬格式 */
 export enum EnumOllamaLogKind
@@ -81,10 +82,12 @@ export enum EnumOllamaLogMsgKind
 export interface IOllamaLogSlogMsgState
 {
 	/** 固定文字鍵 (Key)：狀態型為訊息中的實際鍵（如 total blobs），樣式型為骨架固定文字（如 llama-server started in） */
-	key: string;
+	key: (string & {});
 	/** 可替換槽位 (Value)：狀態型為狀態值（如 11、timed out waiting for server startup），樣式型為槽位（如 21.37 seconds、qwen、GPUs） */
 	value: string;
 }
+
+export type IOllamaLogSlogRowMsg = ISlogSubjectMsg | (string & {});
 
 /** Ollama slog 結構化日誌列 */
 export interface IOllamaLogSlogRow extends IOllamaLogSupportedRow
@@ -98,13 +101,13 @@ export interface IOllamaLogSlogRow extends IOllamaLogSupportedRow
 	/** 來源位置 (Source)，如 routes.go:2533 */
 	source: ISegSourceLocation;
 	/** 訊息 (Message)，跳脫已還原 */
-	msg: string;
+	msg: IOllamaLogSlogRowMsg;
 	/** 訊息種類 (Msg Kind)：樣式型與狀態型以骨架模式判定（涵蓋可替換字詞與變動值）、事件主題以已知集合列舉，其餘為訊息型 (Message) */
 	msgKind: EnumOllamaLogMsgKind;
 	/** 訊息拆解 (Msg State)：狀態型與樣式型才有（key/value）；事件型與訊息型省略此欄位 */
 	msgState?: IOllamaLogSlogMsgState;
 	/** msg 之後的 key=value 屬性，引號已剝除、跳脫已還原；未收錄鍵以開放索引表示 */
-	attrs: Partial<Record<EnumOllamaLogSlogAttrKey, string>> & Record<string, string>;
+	attrs: Partial<Record<EnumOllamaLogSlogAttrKey, string>> & Record<(string & {}), string>;
 }
 
 /** GIN 存取日誌列 */
