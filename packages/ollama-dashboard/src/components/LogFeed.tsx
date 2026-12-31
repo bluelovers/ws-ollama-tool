@@ -8,6 +8,8 @@ export interface ILogFeedProps
 {
 	/** 日誌列 (Log Rows)，新列在前 */
 	rows: () => IOllamaLogRow[];
+	/** 各格式累計總數 (選填，顯示於格式篩選選單) */
+	kindCounts?: () => Record<string, number>;
 }
 
 /** 日誌格式 (Log Kind)：篩選選項的值型別，空字串代表全部格式 */
@@ -70,12 +72,20 @@ export function LogFeed(props: ILogFeedProps)
 				>
 					<option value="">{t('log.kindAll')}</option>
 					<For each={Object.values(EnumOllamaLogKind)}>
-						{(value) => <option value={value}>{value}</option>}
+						{(value) =>
+						{
+							const count = () => props.kindCounts?.()[value];
+							return (
+								<option value={value}>
+									{count() !== undefined ? `${value} (${count()})` : value}
+								</option>
+							);
+						}}
 					</For>
 				</select>
 				<button
 					type="button"
-					aria-pressed={follow()}
+					aria-pressed={follow() ? 'true' : 'false'}
 					class={`cursor-pointer rounded border px-2.5 py-1 text-xs ${follow() ? 'border-accent bg-accent/15 text-accent' : 'border-edge bg-panel text-muted'}`}
 					onClick={() => setFollow((current) => !current)}
 				>

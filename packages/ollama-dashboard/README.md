@@ -36,7 +36,13 @@ node --run dev:client    # Vite dev server，預設 http://localhost:5173
 | 變數 | 預設值 | 說明 |
 | --- | --- | --- |
 | `PORT` | `8787` | SSE 服務監聽埠 |
-| `OLLAMA_SERVER_LOG` | `C:/Users/User/AppData/Local/Ollama/server.log` | 目標日誌路徑 (Target Log) |
+| `OLLAMA_SERVER_LOG` | `C:/Users/User/AppData/Local/Ollama/server.log` | 目標日誌路徑 (Target Log)，亦可直接以 CLI 第一個參數傳入 |
+
+範例（載入測試日誌）：
+
+```bash
+tsx server/index.ts "../../test/temp/server (3).log"
+```
 
 ## 顯示內容
 

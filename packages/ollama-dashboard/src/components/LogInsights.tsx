@@ -1,11 +1,13 @@
 import { For, Show, createMemo } from 'solid-js';
 import { t } from '../i18n';
 import {
+	EnumParamRule,
 	EnumRuleSeverity,
 	deriveParamRules,
 	topEntries,
 	type ILogInsights,
 } from '../dashboard/insights';
+import { formatCount, formatDurationMs } from '../utils/format';
 
 /** 日誌洞察面板 (Log Insights Panel) 型別 */
 export interface ILogInsightsProps
@@ -14,36 +16,49 @@ export interface ILogInsightsProps
 	insights: () => ILogInsights;
 }
 
-/** 統計列鍵 (Stat Row Keys)：固定順序的顯示項目，於 JSX 內求值以保持清單身分穩定 */
-const __STAT_ROW_KEYS = [
-	'levels',
-	'sources',
-	'messages',
-	'attrKeys',
-	'endpoints',
-	'clients',
-	'latency',
-	'components',
-	'slots',
-	'prompt',
-	'cached',
-	'memorySeqRm',
-	'graphRealloc',
-	'params',
-	'build',
-	'devices',
-	'system',
+/** 分區統計列鍵 */
+const __SERVER_KEYS = [
+	'ollamaListen',
 	'listening',
+	'droppedIgpu',
 	'verbosity',
 	'chatTemplate',
 	'templateKwargs',
 	'modelLoaded',
 	'slotsIdle',
-	'indexerKv',
+	'notes',
 ] as const;
 
-/** 統計列鍵 (Stat Row Key) */
-type IStatRowKey = typeof __STAT_ROW_KEYS[number];
+const __RUNTIME_KEYS = [
+	'build',
+	'devices',
+	'system',
+	'systemExtra',
+	'indexerKv',
+	'memorySeqRm',
+	'graphRealloc',
+] as const;
+
+const __BREAKDOWN_KEYS = [
+	'levels',
+	'sources',
+	'messages',
+	'attrKeys',
+	'clients',
+	'inferenceLatency',
+	'apiLatency',
+	'components',
+	'slots',
+	'prompt',
+	'cached',
+	'peakCached',
+	'unsupported',
+] as const;
+
+type ISectionKey =
+	| typeof __SERVER_KEYS[number]
+	| typeof __RUNTIME_KEYS[number]
+	| typeof __BREAKDOWN_KEYS[number];
 
 /**
  * 格式化計數表 (Format Count Map)：取前 N 項並以「鍵 × 次數」串接
@@ -66,10 +81,22 @@ function formatCounts(map: Record<string, number>, limit: number): string
  * @param key - 統計列鍵 (Stat Row Key)
  * @returns 顯示字串 (Display String)
  */
-function statRowValue(insights: ILogInsights, key: IStatRowKey): string
+function statRowValue(insights: ILogInsights, key: ISectionKey): string
 {
 	switch (key)
 	{
+		case 'ollamaListen':
+			if (!insights.server.listenAddr)
+			{
+				return '';
+			}
+			return insights.server.version
+				? `${insights.server.listenAddr} (v${insights.server.version})`
+				: insights.server.listenAddr;
+		case 'droppedIgpu':
+			return insights.server.droppedIgpu ?? '';
+		case 'notes':
+			return insights.server.notes.join(' · ');
 		case 'levels':
 			return formatCounts(insights.levels, 5);
 		case 'sources':
@@ -78,32 +105,35 @@ function statRowValue(insights: ILogInsights, key: IStatRowKey): string
 			return formatCounts(insights.messages, 5);
 		case 'attrKeys':
 			return formatCounts(insights.attrKeys, 8);
-		case 'endpoints':
-			return formatCounts(insights.endpoints, 5);
 		case 'clients':
 			return formatCounts(insights.clients, 5);
-		case 'latency':
-			return insights.latencyCount > 0
-				? `${Math.round(insights.latencyTotalMs / insights.latencyCount)} ms / ${Math.round(insights.latencyMaxMs)} ms`
+		case 'inferenceLatency':
+			return insights.inferenceLatencyCount > 0
+				? `${formatDurationMs(insights.inferenceLatencyTotalMs / insights.inferenceLatencyCount)} / ${formatDurationMs(insights.inferenceLatencyMaxMs)}`
+				: '';
+		case 'apiLatency':
+			return insights.apiLatencyCount > 0
+				? `${formatDurationMs(insights.apiLatencyTotalMs / insights.apiLatencyCount)} / ${formatDurationMs(insights.apiLatencyMaxMs)}`
 				: '';
 		case 'components':
 			return formatCounts(insights.components, 5);
 		case 'slots':
 			return formatCounts(insights.slots, 5);
 		case 'prompt':
-			if (insights.promptBatches === 0)
+			if (insights.promptBatches === 0 && insights.promptTokens === 0)
 			{
 				return '';
 			}
-			/** 平均速率以 token 總數 ÷ 耗時總計推導，避免逐批速率的算術平均偏差 */
 			{
 				const rate = insights.promptSeconds > 0
 					? (insights.promptTokens / insights.promptSeconds).toFixed(1)
 					: '—';
-				return `${insights.promptBatches} × ${insights.promptTokens} tok · ${rate} tok/s`;
+				return `${formatCount(insights.promptTokens)} tok · ${insights.promptSeconds.toFixed(2)}s · ${rate} tok/s`;
 			}
 		case 'cached':
 			return insights.cachedEvents > 0 ? String(insights.cachedEvents) : '';
+		case 'peakCached':
+			return insights.peakCachedTokens > 0 ? `${formatCount(insights.peakCachedTokens)} tok` : '';
 		case 'memorySeqRm':
 			return insights.memorySeqFrom === undefined
 				? ''
@@ -112,17 +142,13 @@ function statRowValue(insights: ILogInsights, key: IStatRowKey): string
 			return insights.graphNodes === undefined
 				? ''
 				: `${insights.graphNodes} nodes · ${insights.graphSplits} splits`;
-		case 'params':
-			return Object.entries(insights.params)
-				.map(([key, value]) => `${key}=${value}`)
-				.join(' ');
 		case 'build':
 			return insights.build
 				? `b${insights.build.build} · ${insights.build.commit} · ${insights.build.compiler} · ${insights.build.platform}`
 				: '';
 		case 'devices':
 			return Object.values(insights.devices)
-				.map((device) => `${device.id} ${device.name} (${device.memoryFree}/${device.memoryTotal} MiB)`)
+				.map((device) => `${device.id} ${device.name} (${formatCount(device.memoryFree)}/${formatCount(device.memoryTotal)} MiB)`)
 				.join(' · ');
 		case 'system':
 		{
@@ -130,15 +156,17 @@ function statRowValue(insights: ILogInsights, key: IStatRowKey): string
 			{
 				return '';
 			}
-			/** 已啟用的指令集旗標 (Enabled Flags)：值非 0 者 */
-			{
-				const enabled = Object.entries(insights.system.flags)
-					.filter(([, value]) => value !== 0)
-					.map(([name]) => name);
-				const threads = `${insights.system.nThreads}/${insights.system.nThreadsBatch}/${insights.system.nThreadsTotal} threads`;
-				return enabled.length > 0 ? `${threads} · ${enabled.join(' ')}` : threads;
-			}
+			/** 僅列出真正的數值型啟用旗標 (排除 null / 字串值如 ARCHS、FA_QUANTS) */
+			const enabled = Object.entries(insights.system.flags)
+				.filter(([, value]) => typeof value === 'number' && value !== 0)
+				.map(([name]) => name);
+			const threads = `${insights.system.nThreads}/${insights.system.nThreadsBatch}/${insights.system.nThreadsTotal} threads`;
+			return enabled.length > 0 ? `${threads} · ${enabled.join(' ')}` : threads;
 		}
+		case 'systemExtra':
+			return Object.entries(insights.systemStringFlags)
+				.map(([k, v]) => `${k}=${v}`)
+				.join(' · ');
 		case 'listening':
 			return insights.listeningUrl ?? '';
 		case 'verbosity':
@@ -154,40 +182,48 @@ function statRowValue(insights: ILogInsights, key: IStatRowKey): string
 		case 'slotsIdle':
 			return insights.slotsIdle > 0 ? String(insights.slotsIdle) : '';
 		case 'indexerKv':
-			return insights.indexerKvCells !== undefined ? `${insights.indexerKvCells} cells` : '';
+			return insights.indexerKvCells !== undefined ? `${formatCount(insights.indexerKvCells)} cells` : '';
+		case 'unsupported':
+			return insights.unsupported > 0 ? String(insights.unsupported) : '';
 	}
 }
 
 /** 參數規則鍵 (Param Rule Keys)：固定順序，於 JSX 內求值以保持清單身分穩定 */
-const __RULE_KEYS = ['tempZero', 'tempHigh', 'repeatHigh', 'mirostat', 'dry'] as const;
+const __RULE_KEYS = [
+	EnumParamRule.tempZero,
+	EnumParamRule.tempHigh,
+	EnumParamRule.repeatHigh,
+	EnumParamRule.mirostat,
+	EnumParamRule.dry,
+] as const;
 
 /**
- * 日誌洞察面板 (Log Insights Panel)：呈現由日誌列累積的結構化統計與參數指引
- *
- * @param props - 面板屬性 (Panel Props)
+ * 單一洞察分區渲染元件
  */
-export function LogInsights(props: ILogInsightsProps)
+function InsightSection(props: {
+	title: string;
+	keys: readonly ISectionKey[];
+	insights: () => ILogInsights;
+})
 {
-	/** 觸發規則表 (Triggered Rule Map)：規則鍵 → 建議，參數變動時重新判定 */
-	const ruleMap = createMemo(() =>
-		new Map(deriveParamRules(props.insights().params).map((rule) => [rule.rule, rule])));
+	const hasAny = createMemo(() =>
+		props.keys.some((key) => statRowValue(props.insights(), key) !== ''));
 
 	return (
-		<article class="panel-card">
-			<h2 class="panel-title">{t('insights.title')}</h2>
-			<Show
-				when={__STAT_ROW_KEYS.some((key) => statRowValue(props.insights(), key) !== '') || ruleMap().size > 0}
-				fallback={<p class="text-[13px] text-muted">{t('insights.empty')}</p>}
-			>
-				<dl class="m-0 flex flex-col gap-1.5">
-					<For each={__STAT_ROW_KEYS}>
+		<Show when={hasAny()}>
+			<div class="flex flex-col gap-1.5">
+				<h3 class="m-0 text-[11px] font-semibold uppercase tracking-wide text-muted/80">
+					{props.title}
+				</h3>
+				<dl class="m-0 flex flex-col gap-1">
+					<For each={props.keys}>
 						{(key) =>
 						{
 							const value = () => statRowValue(props.insights(), key);
 							return (
 								<Show when={value() !== ''}>
 									<div class="flex items-baseline gap-2 text-xs">
-										<dt class="w-[130px] flex-none text-muted">{t(`insights.${key}`)}</dt>
+										<dt class="w-[132px] flex-none text-muted">{t(`insights.${key}`)}</dt>
 										<dd class="m-0 min-w-0 flex-1 overflow-x-auto whitespace-nowrap text-ink" title={value()}>
 											{value()}
 										</dd>
@@ -197,27 +233,103 @@ export function LogInsights(props: ILogInsightsProps)
 						}}
 					</For>
 				</dl>
-				<Show when={ruleMap().size > 0}>
-					<ul class="m-0 mt-3 flex list-none flex-col gap-1 p-0">
-						<For each={__RULE_KEYS}>
-							{(key) =>
-							{
-								const rule = () => ruleMap().get(key);
-								return (
-									<Show when={rule()}>
-										{(matched) =>
-										(
-											<li class={`flex items-baseline gap-2 text-xs ${matched().severity === EnumRuleSeverity.warn ? 'text-warn' : 'text-muted'}`}>
-												<span class="flex-none uppercase text-[10px]">{matched().severity}</span>
-												<span>{t(`insights.rule.${key}`, { value: matched().value })}</span>
-											</li>
+			</div>
+		</Show>
+	);
+}
+
+/**
+ * 日誌洞察面板 (Log Insights Panel)：分區呈現伺服器設定、系統資訊、採樣參數指引與日誌統計
+ *
+ * @param props - 面板屬性 (Panel Props)
+ */
+export function LogInsights(props: ILogInsightsProps)
+{
+	/** 觸發規則表 (Triggered Rule Map)：規則鍵 → 建議，參數變動時重新判定 */
+	const ruleMap = createMemo(() =>
+		new Map(deriveParamRules(props.insights().params).map((rule) => [rule.rule, rule])));
+
+	const envEntries = createMemo(() => Object.entries(props.insights().server.config));
+	const paramEntries = createMemo(() => Object.entries(props.insights().params));
+
+	const hasAnyContent = createMemo(() =>
+		[...__SERVER_KEYS, ...__RUNTIME_KEYS, ...__BREAKDOWN_KEYS].some((key) => statRowValue(props.insights(), key) !== '')
+		|| envEntries().length > 0
+		|| paramEntries().length > 0
+		|| ruleMap().size > 0);
+
+	return (
+		<article class="panel-card">
+			<h2 class="panel-title">{t('insights.title')}</h2>
+			<Show
+				when={hasAnyContent()}
+				fallback={<p class="text-[13px] text-muted">{t('insights.empty')}</p>}
+			>
+				<div class="flex flex-col gap-4">
+					<InsightSection title={t('insights.sectionServer')} keys={__SERVER_KEYS} insights={props.insights} />
+
+					<Show when={envEntries().length > 0}>
+						<div class="flex flex-col gap-1.5">
+							<h3 class="m-0 text-[11px] font-semibold uppercase tracking-wide text-muted/80">
+								{t('insights.envConfig')}
+							</h3>
+							<div class="flex flex-wrap gap-1.5 text-[11px]">
+								<For each={envEntries()}>
+									{([key, value]) => (
+										<span class="chip font-mono">
+											<span class="text-muted">{key.replace(/^OLLAMA_/, '')}=</span>
+											<span>{value}</span>
+										</span>
+									)}
+								</For>
+							</div>
+						</div>
+					</Show>
+
+					<InsightSection title={t('insights.sectionRuntime')} keys={__RUNTIME_KEYS} insights={props.insights} />
+
+					<Show when={paramEntries().length > 0 || ruleMap().size > 0}>
+						<div class="flex flex-col gap-1.5">
+							<h3 class="m-0 text-[11px] font-semibold uppercase tracking-wide text-muted/80">
+								{t('insights.sectionSampler')}
+							</h3>
+							<Show when={paramEntries().length > 0}>
+								<div class="flex flex-wrap gap-1.5 text-[11px]">
+									<For each={paramEntries()}>
+										{([key, value]) => (
+											<span class="chip font-mono">
+												<span class="text-muted">{key}=</span>
+												<span>{value}</span>
+											</span>
 										)}
-									</Show>
-								);
-							}}
-						</For>
-					</ul>
-				</Show>
+									</For>
+								</div>
+							</Show>
+							<Show when={ruleMap().size > 0}>
+								<ul class="m-0 mt-1 flex list-none flex-col gap-1 p-0">
+									<For each={__RULE_KEYS}>
+										{(key) =>
+										{
+											const rule = () => ruleMap().get(key);
+											return (
+												<Show when={rule()}>
+													{(matched) => (
+														<li class={`flex items-baseline gap-2 text-xs ${matched().severity === EnumRuleSeverity.warn ? 'text-warn' : 'text-muted'}`}>
+															<span class="flex-none text-[10px] uppercase">{matched().severity}</span>
+															<span>{t(`insights.rule.${key}`, { value: matched().value })}</span>
+														</li>
+													)}
+												</Show>
+											);
+										}}
+									</For>
+								</ul>
+							</Show>
+						</div>
+					</Show>
+
+					<InsightSection title={t('insights.sectionBreakdown')} keys={__BREAKDOWN_KEYS} insights={props.insights} />
+				</div>
 			</Show>
 		</article>
 	);

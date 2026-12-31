@@ -8,6 +8,18 @@ import {
 	type IOllamaLogRow,
 } from 'ollama-log-parser/lib/log-row';
 import { parseLatencyMs } from '../utils/latency';
+import {
+	extractLlamaDetails,
+	extractSlogInfo,
+	extractSystemStringFlags,
+	formatGinEndpoint,
+	isInferenceEndpoint,
+	updateTaskFromLlamaMessage,
+	type IInferenceTask,
+	type IMemoryBuffers,
+	type IModelInfo,
+	type IServerInfo,
+} from './log-extractors';
 
 /** 計數表 (Count Map)：鍵 (Key) → 出現次數 (Count) */
 export type ICountMap = Record<string, number>;
@@ -21,9 +33,40 @@ export interface ICountEntry
 	count: number;
 }
 
+/** 端點統計 (Endpoint Stats)：單一 METHOD + path 的請求次數、狀態與延遲摘要 */
+export interface IEndpointStats
+{
+	/** 端點鍵，如 "POST /v1/chat/completions" */
+	endpoint: string;
+	/** HTTP 方法 */
+	method: string;
+	/** 請求路徑 */
+	path: string;
+	/** 是否為推論類端點 */
+	isInference: boolean;
+	/** 總請求數 */
+	count: number;
+	/** 錯誤請求數 (status >= 400) */
+	errorCount: number;
+	/** 延遲樣本數 */
+	latencyCount: number;
+	/** 延遲總和 (ms) */
+	latencyTotalMs: number;
+	/** 最小延遲 (ms) */
+	latencyMinMs: number;
+	/** 最大延遲 (ms) */
+	latencyMaxMs: number;
+	/** 最近狀態碼 */
+	lastStatus: number;
+	/** 最近時間標籤 */
+	lastTime: string;
+}
+
 /** 日誌洞察 (Log Insights)：由串流日誌列累積的結構化統計 */
 export interface ILogInsights
 {
+	/** 各日誌格式筆數 (Kind Counts) */
+	kindCounts: ICountMap;
 	/** slog 層級分佈 (Level Counts)，如 INFO / WARN */
 	levels: ICountMap;
 	/** slog 來源熱點 (Source Counts)，如 routes.go:2533 */
@@ -34,6 +77,8 @@ export interface ILogInsights
 	attrKeys: ICountMap;
 	/** 請求端點計數 (Endpoint Counts)，key 為 "METHOD /path" */
 	endpoints: ICountMap;
+	/** 端點詳細統計表 (Endpoint Stats Map) */
+	endpointStats: Record<string, IEndpointStats>;
 	/** 用戶端位址計數 (Client Counts) */
 	clients: ICountMap;
 	/** 延遲樣本數 (Latency Samples)：格式可解析者才計入 */
@@ -42,20 +87,34 @@ export interface ILogInsights
 	latencyTotalMs: number;
 	/** 最大延遲 (Latency Max)，單位毫秒 (ms) */
 	latencyMaxMs: number;
+	/** 推論類請求延遲統計 */
+	inferenceLatencyCount: number;
+	inferenceLatencyTotalMs: number;
+	inferenceLatencyMaxMs: number;
+	/** 輪詢 / API 類請求延遲統計 */
+	apiLatencyCount: number;
+	apiLatencyTotalMs: number;
+	apiLatencyMaxMs: number;
 	/** llama.cpp 元件前綴計數 (Component Counts) */
 	components: ICountMap;
 	/** slot 活動計數 (Slot Counts)，key 為槽位編號 (Slot Id) */
 	slots: ICountMap;
-	/** 提問處理批數 (Prompt Batches) */
+	/** 推論任務表 (Tasks Map)：key 為 "slotId:taskId" */
+	tasks: Record<string, IInferenceTask>;
+	/** 推論任務出現順序 (Task Order) */
+	taskOrder: string[];
+	/** 提問處理進度回報筆數 (Prompt Progress Reports) */
 	promptBatches: number;
-	/** 提問處理 token 總計 (Prompt Tokens Total) */
+	/** 提問處理 token 總計 (依 task 去重後的實際累計值) */
 	promptTokens: number;
-	/** 提問處理耗時總計 (Prompt Seconds Total)，單位秒 (s) */
+	/** 提問處理耗時總計 (依 task 去重後的實際累計秒數) */
 	promptSeconds: number;
 	/** 最近一批提問速率 (Latest Prompt Rate)，單位 tokens per second */
 	promptRateLatest: number;
-	/** 快取命中事件數 (Cached Events) */
+	/** 快取進度事件數 (Cached Events) */
 	cachedEvents: number;
+	/** 峰值快取 / KV 佔用位置 (Peak Cached Position Tokens) */
+	peakCachedTokens: number;
 	/** 最近記憶體序列移除起點 (Latest Memory Seq Rm From) */
 	memorySeqFrom?: number;
 	/** 最近記憶體序列移除終點 (Latest Memory Seq Rm To)：end 或數值 */
@@ -72,6 +131,8 @@ export interface ILogInsights
 	devices: Record<string, IOllamaLogLlamaDevice>;
 	/** 系統與指令集資訊 (System Info)：啟動時寫入一次 */
 	system?: Omit<IOllamaLogLlamaSystemInfoPayload, 'kind'>;
+	/** 字串型系統旗標 (ARCHS、FA_QUANTS 等) */
+	systemStringFlags: Record<string, string>;
 	/** 監聽位址 (Listening Url)：server 監聽就緒時寫入 */
 	listeningUrl?: string;
 	/** 日誌冗長度 (Verbosity)：對應 -lv CLI 參數 */
@@ -86,6 +147,12 @@ export interface ILogInsights
 	slotsIdle: number;
 	/** 最新 indexer KV cache 大小 (Latest Indexer KV Size)，單位 cells */
 	indexerKvCells?: number;
+	/** 伺服器環境摘要 */
+	server: IServerInfo;
+	/** 模型規格摘要 */
+	model: IModelInfo;
+	/** 記憶體配置明細 */
+	memory: IMemoryBuffers;
 	/** 未支援列計數 (Unsupported Rows) */
 	unsupported: number;
 	/** 參數續行列計數 (Params Rows) */
@@ -144,27 +211,45 @@ const __DRY_OFF = 0;
 export function createEmptyInsights(): ILogInsights
 {
 	return {
+		kindCounts: {},
 		levels: {},
 		sources: {},
 		messages: {},
 		attrKeys: {},
 		endpoints: {},
+		endpointStats: {},
 		clients: {},
 		latencyCount: 0,
 		latencyTotalMs: 0,
 		latencyMaxMs: 0,
+		inferenceLatencyCount: 0,
+		inferenceLatencyTotalMs: 0,
+		inferenceLatencyMaxMs: 0,
+		apiLatencyCount: 0,
+		apiLatencyTotalMs: 0,
+		apiLatencyMaxMs: 0,
 		components: {},
 		slots: {},
+		tasks: {},
+		taskOrder: [],
 		promptBatches: 0,
 		promptTokens: 0,
 		promptSeconds: 0,
 		promptRateLatest: 0,
 		cachedEvents: 0,
+		peakCachedTokens: 0,
 		params: {},
 		devices: {},
+		systemStringFlags: {},
 		templateKwargs: {},
 		modelLoaded: 0,
 		slotsIdle: 0,
+		server: {
+			config: {},
+			notes: [],
+		},
+		model: {},
+		memory: {},
 		unsupported: 0,
 		paramsRows: 0,
 	};
@@ -197,26 +282,132 @@ function mergeParams(target: Record<string, number>, source: Record<string, numb
 }
 
 /**
+ * 取得或建立推論任務紀錄 (Ensure Task)
+ *
+ * @param insights - 洞察累積器
+ * @param slotId - 槽位編號
+ * @param taskId - 任務編號
+ * @param timeLabel - 關聯時間標籤
+ * @returns 任務物件
+ */
+function ensureTask(
+	insights: ILogInsights,
+	slotId: number,
+	taskId: number,
+	timeLabel?: string,
+): IInferenceTask
+{
+	const key = `${slotId}:${taskId}`;
+	let task = insights.tasks[key];
+	if (!task)
+	{
+		task = {
+			key,
+			slotId,
+			taskId,
+			promptTokens: 0,
+			promptProcessedTokens: 0,
+			promptProcessedSeconds: 0,
+			progress: 0,
+			peakCachedTokens: 0,
+			done: false,
+			timeLabel,
+		};
+		insights.tasks[key] = task;
+		insights.taskOrder.push(key);
+	}
+	else if (timeLabel)
+	{
+		task.timeLabel = timeLabel;
+	}
+	return task;
+}
+
+/**
+ * 重新彙總所有任務的去重 prompt token 與耗時
+ *
+ * @param insights - 洞察累積器
+ */
+function recomputePromptTotals(insights: ILogInsights): void
+{
+	let totalTokens = 0;
+	let totalSeconds = 0;
+	let peakCached = 0;
+
+	for (const key of insights.taskOrder)
+	{
+		const task = insights.tasks[key];
+		if (!task)
+		{
+			continue;
+		}
+		totalTokens += task.promptEvalTokens ?? task.promptProcessedTokens;
+		totalSeconds += task.promptEvalMs !== undefined
+			? task.promptEvalMs / 1000
+			: task.promptProcessedSeconds;
+		peakCached = Math.max(peakCached, task.peakCachedTokens);
+	}
+
+	insights.promptTokens = totalTokens;
+	insights.promptSeconds = totalSeconds;
+	insights.peakCachedTokens = peakCached;
+}
+
+/**
  * 累積 llama.cpp 訊息負載 (Payload)：僅已辨識負載更新對應統計
  *
  * @param insights - 洞察累積器 (Accumulator)，原地更新
- * @param payload - 訊息負載 (Payload)，未辨識時為 undefined
+ * @param row - 完整 llama 日誌列
+ * @param timeLabel - 關聯時間標籤
  */
-function accumulateLlamaPayload(insights: ILogInsights, payload: IOllamaLogLlamaRow['payload']): void
+function accumulateLlamaPayload(
+	insights: ILogInsights,
+	row: IOllamaLogLlamaRow,
+	timeLabel?: string,
+): void
 {
+	const payload = row.payload;
+	const task = row.slot && row.slot.task >= 0
+		? ensureTask(insights, row.slot.id, row.slot.task, timeLabel)
+		: undefined;
+
 	switch (payload?.kind)
 	{
 		case EnumOllamaLogLlamaPayloadKind.PROMPT_PROCESSING:
 			insights.promptBatches += 1;
-			insights.promptTokens += payload.nTokens;
-			insights.promptSeconds += payload.seconds;
 			insights.promptRateLatest = payload.tokensPerSecond;
+			if (task)
+			{
+				/** llama.cpp 的 nTokens / seconds 為同一任務內的累計值，故取最新/最大而非直接累加 */
+				task.promptProcessedTokens = Math.max(task.promptProcessedTokens, payload.nTokens);
+				task.promptProcessedSeconds = Math.max(task.promptProcessedSeconds, payload.seconds);
+				task.progress = Math.max(task.progress, payload.progress);
+				recomputePromptTotals(insights);
+			}
+			else
+			{
+				insights.promptTokens += payload.nTokens;
+				insights.promptSeconds += payload.seconds;
+			}
 			break;
 		case EnumOllamaLogLlamaPayloadKind.CACHED_TOKENS:
 			insights.cachedEvents += 1;
 			/** 欄位逐一寫入標量，避免整件替換觸發 store 的不可變更新警告 */
 			insights.memorySeqFrom = payload.memorySeqRm.from;
 			insights.memorySeqTo = payload.memorySeqRm.to;
+			if (task)
+			{
+				task.peakCachedTokens = Math.max(task.peakCachedTokens, payload.cachedTokens);
+				if (task.initialCachedTokens === undefined && payload.cachedTokens > 0)
+				{
+					task.initialCachedTokens = payload.cachedTokens;
+				}
+				recomputePromptTotals(insights);
+			}
+			else
+			{
+				insights.peakCachedTokens = Math.max(insights.peakCachedTokens, payload.cachedTokens);
+			}
 			break;
 		case EnumOllamaLogLlamaPayloadKind.GRAPH_REALLOC:
 			insights.graphNodes = payload.nodes;
@@ -250,6 +441,7 @@ function accumulateLlamaPayload(insights: ILogInsights, payload: IOllamaLogLlama
 				group: payload.group,
 				flags: payload.flags,
 			};
+			Object.assign(insights.systemStringFlags, extractSystemStringFlags(row.message));
 			break;
 		case EnumOllamaLogLlamaPayloadKind.LISTENING:
 			insights.listeningUrl = payload.url;
@@ -273,8 +465,18 @@ function accumulateLlamaPayload(insights: ILogInsights, payload: IOllamaLogLlama
 			insights.indexerKvCells = payload.size;
 			break;
 		default:
-			/** 未辨識負載無對應統計 */
+			/** 未辨識負載交由下方明細萃取器處理 */
 			break;
+	}
+
+	if (task)
+	{
+		const hadFinal = task.promptEvalTokens !== undefined;
+		updateTaskFromLlamaMessage(row.component.prefix, row.message, task);
+		if (!hadFinal && task.promptEvalTokens !== undefined)
+		{
+			recomputePromptTotals(insights);
+		}
 	}
 }
 
@@ -284,9 +486,16 @@ function accumulateLlamaPayload(insights: ILogInsights, payload: IOllamaLogLlama
  *
  * @param insights - 洞察累積器 (Accumulator)，原地更新
  * @param row - 日誌列 (Log Row)
+ * @param timeLabel - 關聯時間標籤 (可選)
  */
-export function accumulateInsights(insights: ILogInsights, row: IOllamaLogRow): void
+export function accumulateInsights(
+	insights: ILogInsights,
+	row: IOllamaLogRow,
+	timeLabel?: string,
+): void
 {
+	bump(insights.kindCounts, row.kind);
+
 	switch (row.kind)
 	{
 		case EnumOllamaLogKind.SLOG:
@@ -301,11 +510,42 @@ export function accumulateInsights(insights: ILogInsights, row: IOllamaLogRow): 
 			{
 				bump(insights.attrKeys, key);
 			}
+			extractSlogInfo(row, insights.server, insights.model);
 			break;
 		case EnumOllamaLogKind.GIN:
 		{
-			bump(insights.endpoints, `${row.method} ${row.path}`);
+			const endpoint = formatGinEndpoint(row);
+			const inference = isInferenceEndpoint(row.path);
+			bump(insights.endpoints, endpoint);
 			bump(insights.clients, row.client);
+
+			let stat = insights.endpointStats[endpoint];
+			if (!stat)
+			{
+				stat = {
+					endpoint,
+					method: row.method,
+					path: row.path,
+					isInference: inference,
+					count: 0,
+					errorCount: 0,
+					latencyCount: 0,
+					latencyTotalMs: 0,
+					latencyMinMs: Number.POSITIVE_INFINITY,
+					latencyMaxMs: 0,
+					lastStatus: row.status,
+					lastTime: row.time,
+				};
+				insights.endpointStats[endpoint] = stat;
+			}
+			stat.count += 1;
+			stat.lastStatus = row.status;
+			stat.lastTime = row.time;
+			if (row.status >= 400)
+			{
+				stat.errorCount += 1;
+			}
+
 			const latencyMs = parseLatencyMs(row.latency);
 			/** 延遲格式無法解析時略過，避免以 0 值拉低平均 */
 			if (latencyMs !== null)
@@ -313,6 +553,24 @@ export function accumulateInsights(insights: ILogInsights, row: IOllamaLogRow): 
 				insights.latencyCount += 1;
 				insights.latencyTotalMs += latencyMs;
 				insights.latencyMaxMs = Math.max(insights.latencyMaxMs, latencyMs);
+
+				stat.latencyCount += 1;
+				stat.latencyTotalMs += latencyMs;
+				stat.latencyMinMs = Math.min(stat.latencyMinMs, latencyMs);
+				stat.latencyMaxMs = Math.max(stat.latencyMaxMs, latencyMs);
+
+				if (inference)
+				{
+					insights.inferenceLatencyCount += 1;
+					insights.inferenceLatencyTotalMs += latencyMs;
+					insights.inferenceLatencyMaxMs = Math.max(insights.inferenceLatencyMaxMs, latencyMs);
+				}
+				else
+				{
+					insights.apiLatencyCount += 1;
+					insights.apiLatencyTotalMs += latencyMs;
+					insights.apiLatencyMaxMs = Math.max(insights.apiLatencyMaxMs, latencyMs);
+				}
 			}
 			break;
 		}
@@ -323,7 +581,14 @@ export function accumulateInsights(insights: ILogInsights, row: IOllamaLogRow): 
 			{
 				bump(insights.slots, String(row.slot.id));
 			}
-			accumulateLlamaPayload(insights, row.payload);
+			extractLlamaDetails(
+				row.component.prefix,
+				row.message,
+				insights.model,
+				insights.memory,
+				insights.server,
+			);
+			accumulateLlamaPayload(insights, row, timeLabel);
 			break;
 		case EnumOllamaLogKind.PARAMS:
 			mergeParams(insights.params, row.params);

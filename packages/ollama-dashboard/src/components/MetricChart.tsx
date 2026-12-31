@@ -1,7 +1,9 @@
-import { createEffect, onSettled } from 'solid-js';
+import { Show, createEffect, onSettled } from 'solid-js';
+import type { JSX } from '@solidjs/web';
 import { Chart } from 'chart.js';
 import type { ChartData, ChartType } from 'chart.js';
 import '../charts/chart-setup';
+import { t } from '../i18n';
 
 /** 圖表面板 (Chart Panel) 型別：標題與資料以函式延遲求值以配合響應式更新 */
 export interface IMetricChartProps
@@ -12,6 +14,10 @@ export interface IMetricChartProps
 	type: ChartType;
 	/** 圖表資料 (Data)，於響應式上下文中求值後同步至圖表 */
 	data: () => ChartData<ChartType, number[]>;
+	/** 標題列右側附加控制項 (如篩選切換按鈕) */
+	headerExtra?: JSX.Element;
+	/** 數值格式化函式 (用於 Y 軸刻度與 Tooltip) */
+	formatValue?: (value: number) => string;
 }
 
 /**
@@ -24,6 +30,9 @@ export function MetricChart(props: IMetricChartProps)
 	let canvas!: HTMLCanvasElement;
 	let chart: Chart | undefined;
 
+	const hasPoints = () =>
+		props.data().datasets.some((dataset) => dataset.data.length > 0);
+
 	onSettled(() =>
 	{
 		chart = new Chart(canvas, {
@@ -34,6 +43,23 @@ export function MetricChart(props: IMetricChartProps)
 				maintainAspectRatio: false,
 				/** 即時資料高頻更新，關閉進場動畫避免佇列堆疊造成畫面落後 */
 				animation: false,
+				interaction: {
+					mode: 'index',
+					intersect: false,
+				},
+				plugins: {
+					tooltip: props.formatValue
+						? {
+							callbacks: {
+								label: (ctx) =>
+								{
+									const raw = typeof ctx.parsed.y === 'number' ? ctx.parsed.y : 0;
+									return `${ctx.dataset.label ?? ''}: ${props.formatValue!(raw)}`;
+								},
+							},
+						}
+						: undefined,
+				},
 				scales: {
 					/** 顏色（刻度、格線、圖例）取自 chart-setup 的主題預設，此處僅保留版面設定 */
 					x: {
@@ -41,6 +67,11 @@ export function MetricChart(props: IMetricChartProps)
 					},
 					y: {
 						beginAtZero: true,
+						ticks: props.formatValue
+							? {
+								callback: (value) => props.formatValue!(Number(value)),
+							}
+							: undefined,
 					},
 				},
 			},
@@ -89,10 +120,20 @@ export function MetricChart(props: IMetricChartProps)
 
 	return (
 		<article class="panel-card">
-			<h2 class="panel-title">{props.title}</h2>
+			<div class="mb-2 flex items-center justify-between gap-2">
+				<h2 class="panel-title m-0">{props.title}</h2>
+				<Show when={props.headerExtra}>
+					<div class="flex items-center gap-1">{props.headerExtra}</div>
+				</Show>
+			</div>
 			{/** Chart.js 的 responsive 繪圖需要具備高度的定位父層，否則 canvas 高度為 0 */}
-			<div class="relative h-[240px]">
+			<div class="relative h-[220px]">
 				<canvas ref={canvas} role="img" aria-label={`${props.title}. ${summary()}`} />
+				<Show when={!hasPoints()}>
+					<div class="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-muted">
+						{t('charts.empty')}
+					</div>
+				</Show>
 			</div>
 		</article>
 	);
