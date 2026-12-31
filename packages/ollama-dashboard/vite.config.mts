@@ -13,7 +13,7 @@ export default defineConfig({
 	],
 	server: {
 		/**
-		 * 允許讀取上層套件原始檔：前端以型別與 enum 引用 ../../lib/log-row
+		 * 允許讀取上層套件原始檔：前端以型別與 enum 引用 ../../lib/log/log-row
 		 */
 		fs: {
 			allow: ['..', '../..'],

@@ -1,4 +1,4 @@
-import { EnumOllamaLogKind, IOllamaLogRow } from 'ollama-log-parser/lib/log-row';
+import { EnumOllamaLogKind, IOllamaLogRow } from 'ollama-log-parser/lib/log/log-row';
 
 /**
  * 日誌摘要 (Row Summary)：以單行文字概括日誌列，

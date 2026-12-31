@@ -1,6 +1,6 @@
 import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
-import type { IOllamaLogRow } from 'ollama-log-parser/lib/log-row';
-import { EnumOllamaLogKind } from 'ollama-log-parser/lib/log-row';
+import type { IOllamaLogRow } from 'ollama-log-parser/lib/log/log-row';
+import { EnumOllamaLogKind } from 'ollama-log-parser/lib/log/log-row';
 import { t } from '../i18n';
 
 /** 最近日誌清單 (Log Feed) 型別 */
