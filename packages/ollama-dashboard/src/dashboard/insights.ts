@@ -6,7 +6,7 @@ import {
 	type IOllamaLogLlamaRow,
 	type IOllamaLogLlamaSystemInfoPayload,
 	type IOllamaLogRow,
-} from 'ollama-log-parser/lib/log-row';
+} from 'ollama-log-parser/lib/log/log-row';
 import { parseLatencyMs } from '../utils/latency';
 import {
 	extractLlamaDetails,

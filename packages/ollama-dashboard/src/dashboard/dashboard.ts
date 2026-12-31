@@ -5,7 +5,7 @@ import {
 	IOllamaLogGinRow,
 	IOllamaLogLlamaRow,
 	IOllamaLogRow,
-} from '../../../ollama-log-parser/lib/log-row';
+} from '../../../ollama-log-parser/lib/log/log-row';
 import type { IOllamaStreamEvent, IOllamaStreamMeta } from '../../shared/protocol';
 import { parseLatencyMs } from '../utils/latency';
 import { formatTime } from '../utils/time-format';

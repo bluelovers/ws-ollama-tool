@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { PassThrough } from 'node:stream';
 import TailFile from '@logdna/tail-file';
-import { IOllamaLogRow } from 'ollama-log-parser/lib/log-row';
+import { IOllamaLogRow } from 'ollama-log-parser/lib/log/log-row';
 import { ollamaLogLoader } from 'ollama-log-parser/lib/loader';
 
 /**

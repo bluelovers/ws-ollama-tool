@@ -3,7 +3,7 @@ import {
 	type IOllamaLogGinRow,
 	type IOllamaLogRow,
 	type IOllamaLogSlogRow,
-} from 'ollama-log-parser/lib/log-row';
+} from 'ollama-log-parser/lib/log/log-row';
 import { tzDayjsSafeParse } from 'dayjs-tz-helper';
 import { formatTime } from '../utils/time-format';
 

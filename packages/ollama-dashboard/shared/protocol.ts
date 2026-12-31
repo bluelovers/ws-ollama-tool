@@ -1,4 +1,4 @@
-import { IOllamaLogRow } from 'ollama-log-parser/lib/log-row';
+import { IOllamaLogRow } from 'ollama-log-parser/lib/log/log-row';
 
 /** SSE 端點路徑 (Endpoint Path)：前端 EventSource 與 Node 服務共用的位址 */
 export const OLLAMA_STREAM_PATH = '/api/stream';
